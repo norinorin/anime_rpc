@@ -4,7 +4,7 @@ import shlex
 
 from anime_rpc import __name__, __version__
 from anime_rpc.pollers import BasePoller
-from anime_rpc.trackers.base_tracker import TrackerMode
+from anime_rpc.trackers.base_tracker import TrackerMode, get_tracker_token
 
 _LOGGER = logging.getLogger("cli")
 _MINIMUM_INTERVAL = 5
@@ -170,6 +170,10 @@ def print_cli_args() -> None:
     _LOGGER.info("Fetch missing episode titles: %s", CLI_ARGS.fetch_episode_titles)
     _LOGGER.info("Update interval: %ds", CLI_ARGS.interval)
     _LOGGER.info("Verbose logging: %s", CLI_ARGS.verbose)
+
+    if get_tracker_token(CLI_ARGS.tracker_mode):
+        _LOGGER.info("Tracker mode: %s", CLI_ARGS.tracker_mode.value)
+        _LOGGER.info("Tracker threshold: %g%%", CLI_ARGS.tracker_threshold)
 
     if 0 < CLI_ARGS.interval < _MINIMUM_INTERVAL:
         _LOGGER.warning("Interval is set too low (<%d), ignoring...", _MINIMUM_INTERVAL)
