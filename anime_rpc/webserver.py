@@ -144,7 +144,7 @@ async def handle_get_rpc(request: Request) -> Response:
     if not filedir:
         return json_response({"error": "Missing dir parameter"}, status=400)
 
-    if not (target_dir := Path(filedir).resolve()).is_dir():
+    if not (target_dir := Path(filedir).resolve()).is_dir():  # noqa: ASYNC240
         return json_response({"error": "Directory not found"}, status=404)
 
     rpc_path = target_dir / ".rpc"
@@ -167,15 +167,11 @@ async def handle_post_rpc(request: Request) -> Response:
         if not filedir:
             return json_response({"error": "Missing dir field"}, status=400)
 
-        if not (target_dir := Path(filedir).resolve()).is_dir():
+        if not (target_dir := Path(filedir).resolve()).is_dir():  # noqa: ASYNC240
             return json_response({"error": "Directory not found"}, status=404)
 
         rpc_path = target_dir / ".rpc"
-        raw_lines = (
-            rpc_path.read_text(encoding="utf-8").splitlines()
-            if rpc_path.exists()
-            else []
-        )
+        raw_lines = rpc_path.read_text(encoding="utf-8").splitlines() if rpc_path.exists() else []
         updates: dict[str, str | bool | int] = {
             key: data[key] for key in Config.__annotations__ if key in data
         }
@@ -222,9 +218,7 @@ async def get_app(
     app["metadata_providers"] = metadata_providers
     app["sse_clients"] = []
     app["pollers"] = {
-        p.origin(): PollerStatus(
-            {"active": False, "filedir": None, "display_name": p.display_name}
-        )
+        p.origin(): PollerStatus({"active": False, "filedir": None, "display_name": p.display_name})
         for p in CLI_ARGS.pollers
     }
 

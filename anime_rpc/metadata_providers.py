@@ -1,25 +1,24 @@
 from __future__ import annotations
 
 import asyncio
-from enum import StrEnum, auto
 import json
 import logging
 import pprint
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Awaitable, Callable
 from contextlib import suppress
+from enum import StrEnum, auto
 from http import HTTPStatus
 from pathlib import Path
 from time import time
 from typing import (
     TYPE_CHECKING,
     Any,
-    Awaitable,
-    Callable,
     ClassVar,
     Literal,
-    TypeVar,
     TypedDict,
+    TypeVar,
     Unpack,
 )
 
@@ -120,9 +119,7 @@ class HTTPMixin:
             return response_or_status
         return response_or_status
 
-    async def _get_json(
-        self, url: str, json_type: Callable[[Any], T]
-    ) -> T | HTTPStatus:
+    async def _get_json(self, url: str, json_type: Callable[[Any], T]) -> T | HTTPStatus:
         response_or_status = await self._make_request("GET", url, lambda r: r.json())
         if isinstance(response_or_status, HTTPStatus):
             return response_or_status
@@ -131,16 +128,14 @@ class HTTPMixin:
     async def _post_json(
         self, url: str, payload: dict[str, Any], json_type: Callable[[Any], T]
     ) -> T | HTTPStatus:
-        response_or_status = await self._make_request(
-            "POST", url, lambda r: r.json(), json=payload
-        )
+        response_or_status = await self._make_request("POST", url, lambda r: r.json(), json=payload)
         if isinstance(response_or_status, HTTPStatus):
             return response_or_status
         return json_type(response_or_status)
 
 
 class BaseMetadataProvider(HTTPMixin, ABC):
-    registry: ClassVar[dict[str, "BaseMetadataProvider"]] = {}
+    registry: ClassVar[dict[str, BaseMetadataProvider]] = {}
 
     def __init__(self, session: aiohttp.ClientSession, **kwargs: Any) -> None:
         super().__init__(session, **kwargs)
@@ -236,18 +231,12 @@ class _CachingMetadataProvider(BaseMetadataProvider):
     @abstractmethod
     async def _fetch_metadata(self, id_: str, url: str) -> Metadata: ...
 
-    async def _consume_queue(
-        self, id_: str, queue: asyncio.Queue[Metadata | None]
-    ) -> None:
+    async def _consume_queue(self, id_: str, queue: asyncio.Queue[Metadata | None]) -> None:
         _LOGGER.debug("Starting consumer for %s", id_)
         while 1:
             item = await queue.get()
             self._last_queried = item
-            (
-                self._cache_ready_event.clear()
-                if item is None
-                else self._cache_ready_event.set()
-            )
+            (self._cache_ready_event.clear() if item is None else self._cache_ready_event.set())
 
     async def subscribe(self, id_: str, path: Path) -> None:
         if self._subscription and self._subscription[0] == id_:
@@ -275,7 +264,7 @@ class _CachingMetadataProvider(BaseMetadataProvider):
     async def wait_for_cache_ready(self) -> None:
         await self._cache_ready_event.wait()
 
-    async def get_metadata(self: "_CachingMetadataProvider", url: str) -> Metadata:
+    async def get_metadata(self: _CachingMetadataProvider, url: str) -> Metadata:
         if not (id_ := self.extract_id(url)):
             return Metadata()
 
@@ -311,7 +300,7 @@ class _CachingMetadataProvider(BaseMetadataProvider):
         return metadata
 
     async def get_episodes(
-        self: "_CachingMetadataProvider", url: str, episode: str
+        self: _CachingMetadataProvider, url: str, episode: str
     ) -> dict[str, str]:
         if not (metadata := await self.get_metadata(url)):
             _LOGGER.debug("Failed to get metadata for %s. Is URL valid?", url)
@@ -322,16 +311,12 @@ class _CachingMetadataProvider(BaseMetadataProvider):
 
         if episodes:
             # not our first time fetching episodes
-            _LOGGER.info(
-                "Episode %s seems to be a new episode, updating cache", episode
-            )
+            _LOGGER.info("Episode %s seems to be a new episode, updating cache", episode)
 
         # time to hit the api
         _LOGGER.info("[API CALL] Fetching episodes for %s", url)
         assert "id" in metadata
-        new_episodes = await self._fetch_episodes(
-            metadata["id"], url, episode, metadata
-        )
+        new_episodes = await self._fetch_episodes(metadata["id"], url, episode, metadata)
         # this marks the episode as invalid if it
         # doesn't exist after re-hitting the API
         new_episodes.setdefault(episode, "")
@@ -339,8 +324,7 @@ class _CachingMetadataProvider(BaseMetadataProvider):
 
         if not episodes[episode]:
             _LOGGER.warning(
-                "Episode %s isn't found in the most recent scrape, "
-                "is the episode valid?",
+                "Episode %s isn't found in the most recent scrape, is the episode valid?",
                 episode,
             )
 
@@ -367,7 +351,7 @@ class _CachingMetadataProvider(BaseMetadataProvider):
 
 class MALMetadataProvider(_CachingMetadataProvider, SearchProvider):
     ID_PATTERN = re.compile(r"https?://myanimelist\.net/anime/(?P<id>\d+)")
-    MEDIA_TYPE_MAPPING = {
+    MEDIA_TYPE_MAPPING: ClassVar = {
         "TV": MediaFormat.TV,
         "Movie": MediaFormat.MOVIE,
         "OVA": MediaFormat.OVA,
@@ -375,7 +359,7 @@ class MALMetadataProvider(_CachingMetadataProvider, SearchProvider):
         "Special": MediaFormat.SPECIAL,
         "TV Special": MediaFormat.SPECIAL,
     }
-    AIRING_STATUS_MAPPING = {
+    AIRING_STATUS_MAPPING: ClassVar = {
         "Finished Airing": AiringStatus.FINISHED,
         "Currently Airing": AiringStatus.RELEASING,
         "Not yet aired": AiringStatus.TBA,
@@ -455,9 +439,7 @@ class MALMetadataProvider(_CachingMetadataProvider, SearchProvider):
                 score=int(float(score) * 100)
                 if (score := payload.get("score")) and score != "N/A"
                 else None,
-                media_format=self.MEDIA_TYPE_MAPPING.get(
-                    payload.get("media_type"), None
-                ),
+                media_format=self.MEDIA_TYPE_MAPPING.get(payload.get("media_type"), None),
                 status=self.AIRING_STATUS_MAPPING.get(payload.get("status"), None),
             )
             for item in items
@@ -472,7 +454,7 @@ class MALMetadataProvider(_CachingMetadataProvider, SearchProvider):
 class AniListMetadataProvider(_CachingMetadataProvider, SearchProvider):
     ID_PATTERN = re.compile(r"https?://anilist\.co/anime/(?P<id>\d+)")
     API_URL = "https://graphql.anilist.co"
-    MEDIA_TYPE_MAPPING = {
+    MEDIA_TYPE_MAPPING: ClassVar = {
         "TV": MediaFormat.TV,
         # should this be added as a separate field?
         "TV_SHORT": MediaFormat.TV,
@@ -481,7 +463,7 @@ class AniListMetadataProvider(_CachingMetadataProvider, SearchProvider):
         "OVA": MediaFormat.OVA,
         "ONA": MediaFormat.ONA,
     }
-    AIRING_STATUS_MAPPING = {
+    AIRING_STATUS_MAPPING: ClassVar = {
         "FINISHED": AiringStatus.FINISHED,
         "RELEASING": AiringStatus.RELEASING,
         "NOT_YET_RELEASED": AiringStatus.TBA,
@@ -506,7 +488,7 @@ class AniListMetadataProvider(_CachingMetadataProvider, SearchProvider):
                   title { romaji }
                   coverImage { extraLarge }
               }
-          }  
+          }
         """
         payload = {"query": gql_query, "variables": {"id": int(id_)}}
         data = await self._post_json(self.API_URL, payload, dict)
@@ -564,7 +546,7 @@ class AniListMetadataProvider(_CachingMetadataProvider, SearchProvider):
                       averageScore
                   }
               }
-          }  
+          }
         """
         payload = {"query": gql_query, "variables": {"search": query}}
         data = await self._post_json(self.API_URL, payload, dict)
@@ -581,9 +563,7 @@ class AniListMetadataProvider(_CachingMetadataProvider, SearchProvider):
                 year=item.get("seasonYear"),
                 media_format=self.MEDIA_TYPE_MAPPING.get(item.get("format")),
                 status=self.AIRING_STATUS_MAPPING.get(item.get("status")),
-                score=int(score) * 10
-                if (score := item.get("averageScore")) is not None
-                else None,
+                score=int(score) * 10 if (score := item.get("averageScore")) is not None else None,
             )
             for item in media_list
             if (id := str(item.get("id")))

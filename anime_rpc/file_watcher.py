@@ -7,11 +7,12 @@ import sys
 import threading
 from asyncio import Queue as AsyncQueue
 from collections import defaultdict
+from collections.abc import Callable
 from io import TextIOWrapper
 from pathlib import Path
 from queue import Empty as QueueEmptyError
 from queue import Queue as ThreadSafeQueue
-from typing import Any, Callable, Generic, Literal, TypeAlias, TypeVar, cast
+from typing import Any, Generic, Literal, TypeAlias, TypeVar, cast
 
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer

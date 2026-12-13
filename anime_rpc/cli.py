@@ -56,7 +56,7 @@ def parse_poller(s: str) -> BasePoller | None:
     part = s.strip()
     split = part.split(":")
     name = split[0]
-    port = len(split) > 1 and split[1].isdigit() and int(split[1]) or None
+    port = (len(split) > 1 and split[1].isdigit() and int(split[1])) or None
 
     if name not in POLLERS:
         raise argparse.ArgumentTypeError(
@@ -118,8 +118,7 @@ def print_cli_args() -> None:
     _LOGGER.info(
         "Pollers used: %s",
         ", ".join(
-            f"{p.origin()}{(':' + str(p.port)) * (p.port is not None)}"
-            for p in CLI_ARGS.pollers
+            f"{p.origin()}{(':' + str(p.port)) * (p.port is not None)}" for p in CLI_ARGS.pollers
         )
         or "none",
     )

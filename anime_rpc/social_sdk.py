@@ -4,9 +4,10 @@ import sys
 import threading
 import time
 from asyncio import Future
+from collections.abc import Callable
 from enum import IntEnum
-from typing import Any, Callable, overload
 from importlib.resources import files
+from typing import Any, overload
 
 import cffi
 import keyring
@@ -28,9 +29,7 @@ APPLICATION_ID_REPLACE_MAP: dict[str, int] = {
 
 DISCORD_API_PATTERN = re.compile(r"\bDISCORD_API\b")
 PREPROCESSOR_LINE_PATTERN = re.compile("^#.*$", re.MULTILINE)
-CPPLUS_BLOCK_PATTERN = re.compile(
-    r"^#ifdef __cplusplus\s.*?\s#endif$", re.MULTILINE | re.DOTALL
-)
+CPPLUS_BLOCK_PATTERN = re.compile(r"^#ifdef __cplusplus\s.*?\s#endif$", re.MULTILINE | re.DOTALL)
 SCOPES = "sdk.social_layer_presence openid"
 MAX_BUTTONS = 2
 
@@ -45,8 +44,8 @@ def strip_preprocessor_directives(header_text: str) -> str:
 
 
 _LOGGER = logging.getLogger("social_sdk")
-INCLUDE_PATH = files("anime_rpc") / "include"
-LIB_PATH = files("anime_rpc") / "lib"
+INCLUDE_PATH = files(SERVICE_NAME) / "include"
+LIB_PATH = files(SERVICE_NAME) / "lib"
 LIB_NAME = (
     "discord_partner_sdk.dll"
     if sys.platform == "win32"
@@ -88,9 +87,7 @@ def _enc_c_str(msg: str) -> tuple[cffi.FFI.CData, cffi.FFI.CData]:
     return discord_string_ptr, buffer  # type: ignore
 
 
-def _handle_discord_error(
-    scope: str, error: cffi.FFI.CData, convert: cffi.FFI.CData
-) -> None:
+def _handle_discord_error(scope: str, error: cffi.FFI.CData, convert: cffi.FFI.CData) -> None:
     error_ptr = ffi.new("Discord_String *")  # type: ignore
     convert(error, error_ptr)  # type: ignore
     error_str = _dec_c_str(error_ptr[0])  # type: ignore
@@ -117,10 +114,7 @@ def _log_callback(message_struct, severity, user_data) -> None:  # type: ignore
     else:
         _LOGGER.debug("Log callback: %s", message)
 
-    if (
-        "RPC Connect error: -4058" in message
-        and not instance.sent_disconnection_warning
-    ):
+    if "RPC Connect error: -4058" in message and not instance.sent_disconnection_warning:
         _LOGGER.error("Disconnected! Is Discord running?")
         instance.sent_disconnection_warning = True
     elif "RPC manager connected" in message:
@@ -267,9 +261,7 @@ class Discord:
         if self.self_handle is None:
             self.self_handle = ffi.new_handle(self)  # type: ignore
 
-        _LOGGER.debug(
-            "Initializing Discord client, with app id: %d", DEFAULT_ANIME_APPLICATION_ID
-        )
+        _LOGGER.debug("Initializing Discord client, with app id: %d", DEFAULT_ANIME_APPLICATION_ID)
         self.client = ffi.new("Discord_Client*")  # type: ignore
         options = self._create_options()
         try:
@@ -297,9 +289,7 @@ class Discord:
 
         try:
             application_id = int(
-                APPLICATION_ID_REPLACE_MAP.get(
-                    str(application_id).lower(), application_id
-                )
+                APPLICATION_ID_REPLACE_MAP.get(str(application_id).lower(), application_id)
             )
         except (ValueError, TypeError):
             application_id = DEFAULT_ANIME_APPLICATION_ID
@@ -572,14 +562,13 @@ class Discord:
 
                 C.Discord_Activity_SetAssets(activity, assets)  # type: ignore
 
-            if buttons:
-                if len(buttons) > MAX_BUTTONS:
-                    _LOGGER.warning(
-                        "Too many buttons (%d), truncating to %d",
-                        len(buttons),
-                        MAX_BUTTONS,
-                    )
-                    buttons = buttons[:MAX_BUTTONS]
+            if buttons and len(buttons) > MAX_BUTTONS:
+                _LOGGER.warning(
+                    "Too many buttons (%d), truncating to %d",
+                    len(buttons),
+                    MAX_BUTTONS,
+                )
+                buttons = buttons[:MAX_BUTTONS]
 
             for button_data in buttons or ():
                 label = button_data.get("label")

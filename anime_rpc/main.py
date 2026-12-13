@@ -3,11 +3,11 @@ import errno
 import logging
 import signal
 import sys
-from collections.abc import Coroutine
+from collections.abc import Awaitable, Callable, Coroutine
 from contextlib import suppress
 from pathlib import Path
 from queue import Empty as QueueEmptyError
-from typing import Any, Awaitable, Callable
+from typing import Any
 
 import aiohttp
 from aiohttp.web_app import Application
@@ -17,13 +17,13 @@ from anime_rpc.cli import CLI_ARGS, print_cli_args
 from anime_rpc.config import Config, parse_rpc_config
 from anime_rpc.file_watcher import FileWatcherManager, Subscription
 from anime_rpc.matcher import generate_regex_pattern
-from anime_rpc.pollers import BasePoller
-from anime_rpc.presence import Presence, UpdateFlag
 from anime_rpc.metadata_providers import (
+    AniListMetadataProvider,
     BaseMetadataProvider,
     MALMetadataProvider,
-    AniListMetadataProvider,
 )
+from anime_rpc.pollers import BasePoller
+from anime_rpc.presence import Presence, UpdateFlag
 from anime_rpc.social_sdk import Discord
 from anime_rpc.states import State, get_states_logger, validate_state
 from anime_rpc.timer import Timer
@@ -68,7 +68,7 @@ async def poll_player(
             await queue.put(state)
             continue
 
-        new_filedir = vars_ and (fd := vars_.get("filedir")) and Path(fd) or None
+        new_filedir = (vars_ and (fd := vars_.get("filedir")) and Path(fd)) or None
 
         if app:
             current = app["pollers"][poller.origin()]
@@ -124,7 +124,7 @@ async def drain_queue(
 ) -> tuple[State | None, str]:
     try:
         first_state = await wait(queue_getter(), event)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         first_state = State({**last_state, "origin": last_origin})
 
     batch: list[State] = [first_state]

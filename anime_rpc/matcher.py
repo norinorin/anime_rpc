@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from itertools import pairwise
 import logging
 import mimetypes
 import re
+from itertools import pairwise
 from os.path import commonprefix
 from pathlib import Path
 from typing import TypeAlias, TypedDict
@@ -59,10 +59,7 @@ def build_filename_pattern(filenames: list[str]) -> str | None:
         number_positions.append(positions)
         hash_spans = [m.span() for m in BRACKETED_HASH.finditer(name)]
         for match in re.finditer(r"\d+", name):
-            if any(
-                start <= match.start() and match.end() <= end
-                for start, end in hash_spans
-            ):
+            if any(start <= match.start() and match.end() <= end for start, end in hash_spans):
                 continue
             positions.append((match.span(), match.group()))
 
@@ -86,24 +83,26 @@ def analyse_side(strings: list[str]) -> tuple[str, int]:
         if not has_hash:
             return _escape_normalise_regex(strings[0]), 0
         parts = BRACKETED_HASH.split(strings[0])
-        pat = "".join(
-            ".*" if i % 2 else _escape_normalise_regex(p) for i, p in enumerate(parts)
-        )
+        pat = "".join(".*" if i % 2 else _escape_normalise_regex(p) for i, p in enumerate(parts))
         return pat, 0
 
     cp = commonprefix(clean)
     cs = commonsuffix(clean)
 
     # prevent static affixes from stealing partial alphabetical words from the title
-    if cp and re.search(r"[A-Za-z]$", cp):
-        if any(len(s) > len(cp) and re.match(r"[A-Za-z]", s[len(cp)]) for s in clean):
-            cp = re.sub(r"[A-Za-z]+$", "", cp)
+    if (
+        cp
+        and re.search(r"[A-Za-z]$", cp)
+        and any(len(s) > len(cp) and re.match(r"[A-Za-z]", s[len(cp)]) for s in clean)
+    ):
+        cp = re.sub(r"[A-Za-z]+$", "", cp)
 
-    if cs and re.search(r"^[A-Za-z]", cs):
-        if any(
-            len(s) > len(cs) and re.match(r"[A-Za-z]", s[-len(cs) - 1]) for s in clean
-        ):
-            cs = re.sub(r"^[A-Za-z]+", "", cs)
+    if (
+        cs
+        and re.search(r"^[A-Za-z]", cs)
+        and any(len(s) > len(cs) and re.match(r"[A-Za-z]", s[-len(cs) - 1]) for s in clean)
+    ):
+        cs = re.sub(r"^[A-Za-z]+", "", cs)
 
     ph = r"\s*(?:\[[A-Fa-f0-9]{{6,9}}\]|\([A-Fa-f0-9]{{6,9}}\))" if has_hash else ""
     variance = max(0, len(clean[0]) - len(cp) - len(cs))
@@ -130,9 +129,7 @@ def infer_episode_pattern(
 
     for idx in range(max_len):
         valid_entries = [
-            (i, position[idx])
-            for i, position in enumerate(number_positions)
-            if idx < len(position)
+            (i, position[idx]) for i, position in enumerate(number_positions) if idx < len(position)
         ]
 
         if len(valid_entries) < MIN_N_SEQUENCE:

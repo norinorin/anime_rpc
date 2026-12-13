@@ -3,9 +3,10 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+from collections.abc import Callable
 from http import HTTPStatus
 from pathlib import Path
-from typing import Callable, TypedDict, TypeVar
+from typing import TypedDict, TypeVar
 
 import aiohttp
 

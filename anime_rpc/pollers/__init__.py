@@ -1,4 +1,5 @@
 from typing import TypedDict
+
 from anime_rpc.pollers.base_poller import BasePoller as BasePoller
 from anime_rpc.pollers.base_poller import Vars as Vars
 from anime_rpc.pollers.mpc_poller import MPCPoller as MPCPoller
