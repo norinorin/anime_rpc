@@ -241,7 +241,7 @@ async def async_main() -> None:
     try:
         if CLI_ARGS.enable_webserver:
             try:
-                app = await get_app(queue, metadata_providers)
+                app = await get_app(queue, metadata_providers, tracker)
                 runner, webserver = await start_app(app)
             except OSError as exc:
                 if exc.errno != errno.EADDRINUSE:
@@ -287,8 +287,8 @@ async def async_main() -> None:
         await asyncio.gather(*tasks, return_exceptions=True)
 
         if webserver is not None and runner is not None:
-            await webserver.stop()
             await runner.shutdown()
+            await webserver.stop()
             await runner.cleanup()
 
         await session.close()

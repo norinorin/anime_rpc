@@ -9,3 +9,5 @@ __all__: tuple[str, ...] = ("BASE_CACHE_DIR", "METADATA_CACHE_DIR")
 BASE_CACHE_DIR = Path(user_cache_dir(__name__, __author__))
 METADATA_CACHE_DIR = BASE_CACHE_DIR / "metadata"
 METADATA_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+TRACKER_CACHE_DIR = BASE_CACHE_DIR / "tracker"
+TRACKER_CACHE_DIR.mkdir(parents=True, exist_ok=True)

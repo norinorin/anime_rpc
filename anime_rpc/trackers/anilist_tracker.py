@@ -4,33 +4,23 @@ import getpass
 import logging
 import os
 from http import HTTPStatus
-from typing import Any, TypedDict
-
-import aiohttp
+from typing import Any, ClassVar
 
 from anime_rpc.metadata_providers import AniListMetadataProvider, MALMetadataProvider
-from anime_rpc.states import State
-from anime_rpc.trackers.base_tracker import BaseTracker, TrackerMode, save_tracker_token
+from anime_rpc.trackers.base_tracker import (
+    BaseTracker,
+    ListStatus,
+    MediaEntry,
+    TrackerMode,
+    save_tracker_token,
+)
 
 _LOGGER = logging.getLogger("tracker.anilist")
 DEFAULT_ANILIST_CLIENT_ID = 60004
 
 
-class _MediaListEntry(TypedDict):
-    id: int
-    status: str
-    progress: int
-    repeat: int
-
-
-class _MediaInfo(TypedDict):
-    id: int
-    episodes: int | None
-    mediaListEntry: _MediaListEntry | None
-
-
 class AniListTracker(BaseTracker):
-    mode = TrackerMode.ANILIST
+    mode: ClassVar[TrackerMode] = TrackerMode.ANILIST
     API_URL = AniListMetadataProvider.API_URL
 
     @classmethod
@@ -39,12 +29,6 @@ class AniListTracker(BaseTracker):
         return (
             f"https://anilist.co/api/v2/oauth/authorize?client_id={client_id}&response_type=token"
         )
-
-    def __init__(self, session: aiohttp.ClientSession) -> None:
-        super().__init__(session)
-        self._mal_to_al_cache: dict[int, int] = {}
-        self._processed: set[tuple[int, int]] = set()
-        self._in_flight: set[tuple[int, int]] = set()
 
     @classmethod
     def login(cls) -> None:
@@ -94,19 +78,7 @@ class AniListTracker(BaseTracker):
 
             return payload.get("data")
 
-    async def _fetch_media_entry(self, url: str) -> _MediaInfo | None:
-        mal_id_str = None
-        if al_id_str := AniListMetadataProvider.extract_id(url):
-            var_name, var_val = "id", int(al_id_str)
-        elif mal_id_str := MALMetadataProvider.extract_id(url):
-            mal_id = int(mal_id_str)
-            if cached_al_id := self._mal_to_al_cache.get(mal_id):
-                var_name, var_val = "id", cached_al_id
-            else:
-                var_name, var_val = "idMal", mal_id
-        else:
-            return None
-
+    async def _query_media(self, var_name: str, var_val: int) -> MediaEntry | None:
         query = f"""
         query (${var_name}: Int) {{
             Media({var_name}: ${var_name}, type: ANIME) {{
@@ -122,16 +94,40 @@ class AniListTracker(BaseTracker):
         }}
         """
         data = await self._graphql(query, {var_name: var_val})
-        media: _MediaInfo | None = data.get("Media") if data else None
-        if media and mal_id_str:
-            self._mal_to_al_cache[int(mal_id_str)] = media["id"]
-        return media
+        media = data.get("Media") if data else None
+        if not media:
+            return None
 
-    async def _save_progress(
+        raw_entry = media.get("mediaListEntry")
+        status: ListStatus | None = None
+        if raw_entry and (raw_status := raw_entry.get("status")):
+            status = ListStatus(raw_status)
+
+        return MediaEntry(
+            media_id=media["id"],
+            entry_id=raw_entry["id"] if raw_entry else None,
+            total_episodes=media.get("episodes"),
+            in_list=raw_entry is not None,
+            status=status,
+            progress=raw_entry["progress"] if raw_entry else 0,
+            repeat=raw_entry["repeat"] if raw_entry else 0,
+        )
+
+    async def _get_entry_by_url(self, url: str) -> MediaEntry | None:
+        if al_id := AniListMetadataProvider.extract_id(url):
+            return await self._query_media("id", int(al_id))
+        if mal_id := MALMetadataProvider.extract_id(url):
+            return await self._query_media("idMal", int(mal_id))
+        return None
+
+    async def _get_entry_by_id(self, media_id: int) -> MediaEntry | None:
+        return await self._query_media("id", media_id)
+
+    async def _update_entry(
         self,
         media_id: int,
         progress: int,
-        status: str,
+        status: ListStatus,
         repeat: int | None = None,
     ) -> bool:
         query = """
@@ -143,15 +139,13 @@ class AniListTracker(BaseTracker):
                 repeat: $repeat
             ) {
                 id
-                status
-                progress
             }
         }
         """
         variables: dict[str, Any] = {
             "mediaId": media_id,
             "progress": progress,
-            "status": status,
+            "status": status.value,
         }
         if repeat is not None:
             variables["repeat"] = repeat
@@ -159,65 +153,16 @@ class AniListTracker(BaseTracker):
         data = await self._graphql(query, variables)
         return bool(data and data.get("SaveMediaListEntry"))
 
-    async def _sync_episode(self, state: State, episode: int) -> None:
-        url = state.get("url", "")
-        known_al_id: int | None = None
-        if al_id_str := AniListMetadataProvider.extract_id(url):
-            known_al_id = int(al_id_str)
-        elif mal_id_str := MALMetadataProvider.extract_id(url):
-            known_al_id = self._mal_to_al_cache.get(int(mal_id_str))
+    async def _delete_entry(self, entry: MediaEntry) -> bool:
+        if entry["entry_id"] is None:
+            return False
 
-        key = (known_al_id, episode) if known_al_id is not None else None
-        if key is not None:
-            if key in self._processed or key in self._in_flight:
-                return
-            self._in_flight.add(key)
-
-        try:
-            media = await self._fetch_media_entry(url)
-            if not media:
-                return
-
-            media_id = media["id"]
-            resolved_key = (media_id, episode)
-            if resolved_key in self._processed:
-                return
-
-            entry = media.get("mediaListEntry")
-            remote_progress = entry["progress"] if entry else 0
-            remote_status = entry["status"] if entry else None
-            remote_repeat = entry["repeat"] if entry else 0
-            total_episodes = media.get("episodes")
-            is_rewatching = bool(state.get("rewatching"))
-
-            if episode <= remote_progress:
-                _LOGGER.debug(
-                    "AniList progress for media %d is already %d (>= %d), skipping.",
-                    media_id,
-                    remote_progress,
-                    episode,
-                )
-                self._processed.add(resolved_key)
-                return
-
-            next_repeat: int | None = None
-            if total_episodes and episode >= total_episodes:
-                next_status = "COMPLETED"
-                if remote_status == "REPEATING" or is_rewatching:
-                    next_repeat = remote_repeat + 1
-            elif is_rewatching or remote_status == "REPEATING":
-                next_status = "REPEATING"
-            else:
-                next_status = "CURRENT"
-
-            if await self._save_progress(media_id, episode, next_status, next_repeat):
-                _LOGGER.info(
-                    "Updated AniList: %s -> Ep %d (%s)",
-                    state.get("title", media_id),
-                    episode,
-                    next_status,
-                )
-                self._processed.add(resolved_key)
-        finally:
-            if key is not None:
-                self._in_flight.discard(key)
+        query = """
+        mutation ($id: Int) {
+            DeleteMediaListEntry(id: $id) {
+                deleted
+            }
+        }
+        """
+        data = await self._graphql(query, {"id": entry["entry_id"]})
+        return bool(data and data.get("DeleteMediaListEntry", {}).get("deleted")) if data else False

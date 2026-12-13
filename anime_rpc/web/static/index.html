@@ -58,7 +58,7 @@
       defer
       src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"
     ></script>
-    <style>
+    <style type="text/tailwindcss">
       :root {
         --bg-base: #000000;
         --bg-card: #151515;
@@ -81,6 +81,36 @@
 
         --text-muted: #888888;
         --text-subtle: #666666;
+      }
+
+      @layer components {
+        .rpc-card {
+          @apply bg-surface-card rounded-3xl border border-line/50;
+        }
+
+        .rpc-card-item {
+          @apply bg-surface-item rounded-2xl border border-line/40;
+        }
+
+        .rpc-input {
+          @apply bg-transparent border-b border-line focus:border-brand-blue text-sm py-1.5 outline-none transition-colors text-white placeholder-content-subtle;
+        }
+
+        .rpc-toggle {
+          @apply relative w-9 h-5 rounded-full p-0.5 transition-colors;
+        }
+
+        .rpc-toggle-knob {
+          @apply w-4 h-4 bg-white rounded-full transition-transform;
+        }
+
+        .rpc-btn-secondary {
+          @apply px-2.5 py-1 rounded-lg text-xs font-medium bg-surface-elevated hover:bg-brand-blue text-white border border-line transition-colors disabled:opacity-50;
+        }
+
+        .rpc-badge {
+          @apply text-[10px] tracking-wider px-1.5 py-0.5 rounded border border-line text-content-muted;
+        }
       }
 
       .material-symbols-rounded {
@@ -186,9 +216,7 @@
         <span class="material-symbols-rounded text-base">warning</span>
         <span
           >Offline — showing cached
-          <span
-            x-text="search.provider === 'myanimelist' ? 'MyAnimeList' : 'AniList'"
-          ></span>
+          <span x-text="formatProvider(search.provider)"></span>
           results</span
         >
       </div>
@@ -289,7 +317,7 @@
           </div>
 
           <div
-            class="flex-1 mx-4 bg-surface-card rounded-3xl p-6 flex flex-col gap-4 overflow-y-auto no-scrollbar border border-line/50"
+            class="flex-1 mx-4 rpc-card p-6 flex flex-col gap-4 overflow-y-auto no-scrollbar"
           >
             <div class="flex flex-col gap-2">
               <div class="flex items-center justify-between">
@@ -346,7 +374,7 @@
                 x-ref="titleInput"
                 x-model="config.title"
                 :placeholder="titlePlaceholder || 'Title...'"
-                class="bg-transparent border-b border-line focus:border-brand-blue text-sm py-1.5 outline-none transition-colors text-white placeholder-content-subtle"
+                class="rpc-input"
               />
             </div>
 
@@ -376,7 +404,7 @@
                   type="text"
                   x-model="config.url"
                   placeholder="URL..."
-                  class="bg-transparent text-sm py-1.5 outline-none flex-1 text-white placeholder-content-subtle"
+                  class="rpc-input border-none flex-1"
                 />
                 <button
                   @click="focusSearch()"
@@ -397,7 +425,7 @@
                 type="text"
                 x-model="config.image_url"
                 placeholder="URL..."
-                class="bg-transparent border-b border-line focus:border-brand-blue text-sm py-1.5 outline-none transition-colors text-white placeholder-content-subtle"
+                class="rpc-input"
               />
             </div>
 
@@ -405,11 +433,11 @@
               <span class="text-sm">Rewatching</span>
               <button
                 @click="config.rewatching = !config.rewatching"
-                class="relative group w-9 h-5 rounded-full p-0.5 transition-colors relative"
+                class="group rpc-toggle"
                 :class="config.rewatching ? 'bg-brand-blue' : 'bg-content-subtle'"
               >
                 <div
-                  class="w-4 h-4 bg-white rounded-full transition-transform"
+                  class="rpc-toggle-knob"
                   :class="config.rewatching ? 'translate-x-4' : 'translate-x-0'"
                 ></div>
                 <kbd class="kbd-tooltip -top-8" x-text="kbdText('Alt+R')"></kbd>
@@ -432,6 +460,132 @@
                 >
               </div>
             </template>
+          </div>
+
+          <div
+            x-show="tracker.enabled"
+            x-cloak
+            class="mx-4 mt-3 rpc-card px-5 py-3.5 flex flex-col gap-2.5"
+          >
+            <button
+              type="button"
+              @click="tracker.historyOpen = !tracker.historyOpen"
+              class="w-full flex items-center justify-between text-left"
+            >
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-rounded text-base text-brand-blue"
+                  >history</span
+                >
+                <span class="text-sm font-medium text-white"
+                  >Tracking History</span
+                >
+                <span
+                  x-show="tracker.mode"
+                  x-text="formatProvider(tracker.mode, { short: true })"
+                  :class="providerBadgeClass(tracker.mode)"
+                  class="rpc-badge"
+                ></span>
+              </div>
+              <span
+                class="text-[10px] text-content-muted"
+                x-text="tracker.historyOpen ? '▲' : '▼'"
+              ></span>
+            </button>
+
+            <div
+              x-show="tracker.historyOpen"
+              x-transition
+              class="flex flex-col gap-2"
+            >
+              <div
+                x-show="tracker.error"
+                x-text="tracker.error"
+                class="text-xs text-status-danger bg-status-danger/10 border border-status-danger/30 rounded-xl px-3 py-1.5"
+              ></div>
+
+              <template x-if="tracker.history.length === 0">
+                <p class="text-xs text-content-subtle py-2 text-center">
+                  No episodes tracked yet
+                </p>
+              </template>
+
+              <div
+                x-show="tracker.history.length > 0"
+                class="flex flex-col gap-1.5 max-h-48 overflow-y-auto no-scrollbar"
+              >
+                <template x-for="entry in tracker.history" :key="entry.id">
+                  <div
+                    class="rpc-card-item px-3 py-2 flex items-center justify-between gap-2"
+                    :class="entry.undone ? 'opacity-50' : ''"
+                  >
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1">
+                        <span
+                          class="text-xs font-semibold text-white truncate"
+                          :class="entry.undone ? 'line-through text-content-muted' : ''"
+                          :title="entry.title"
+                          x-text="entry.title"
+                        ></span>
+                        <button
+                          type="button"
+                          x-show="entry.url"
+                          @click="openUrl(entry.url)"
+                          class="text-content-muted hover:text-brand-blue flex-shrink-0"
+                        >
+                          <span class="material-symbols-rounded text-xs block"
+                            >open_in_new</span
+                          >
+                        </button>
+                      </div>
+
+                      <div
+                        class="flex items-center gap-1.5 text-[11px] text-content-muted mt-0.5"
+                      >
+                        <span>
+                          Ep <span x-text="entry.prev_progress"></span> →
+                          <span
+                            class="text-white font-medium"
+                            x-text="'Ep ' + entry.new_progress"
+                          ></span>
+                        </span>
+                        <span>•</span>
+                        <span
+                          :class="entry.new_status === 'COMPLETED' ? 'text-status-success' : ''"
+                          x-text="formatTrackerStatus(entry.new_status)"
+                        ></span>
+                        <span>•</span>
+                        <span x-text="formatTimeAgo(entry.timestamp)"></span>
+                      </div>
+                    </div>
+
+                    <div class="flex-shrink-0">
+                      <template x-if="canUndoTracker(entry)">
+                        <button
+                          type="button"
+                          @click="undoTracker(entry.id)"
+                          :disabled="tracker.undoingId === entry.id"
+                          class="rpc-btn-secondary flex items-center gap-1"
+                        >
+                          <span class="material-symbols-rounded text-xs"
+                            >undo</span
+                          >
+                          <span
+                            x-text="tracker.undoingId === entry.id ? '...' : 'Undo'"
+                          ></span>
+                        </button>
+                      </template>
+
+                      <template x-if="!canUndoTracker(entry)">
+                        <span
+                          class="text-[11px] text-content-subtle px-1.5"
+                          x-text="entry.undone ? 'Undone' : 'Superseded'"
+                        ></span>
+                      </template>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
           </div>
 
           <div class="p-4 px-6">
@@ -477,11 +631,11 @@
               >
               <button
                 @click="toggleProvider()"
-                class="relative group w-9 h-5 rounded-full p-0.5 transition-colors relative"
+                class="group rpc-toggle"
                 :class="search.provider === 'anilist' ? 'bg-brand-anilist' : 'bg-brand-mal'"
               >
                 <div
-                  class="w-4 h-4 bg-white rounded-full transition-transform"
+                  class="rpc-toggle-knob"
                   :class="search.provider === 'anilist' ? 'translate-x-4' : 'translate-x-0'"
                 ></div>
                 <kbd
@@ -508,7 +662,7 @@
                   @input="search.hoveredIndex = null"
                   @keydown.enter="executeSearch()"
                   placeholder="Search title..."
-                  class="bg-transparent text-sm py-1 outline-none flex-1 text-white placeholder-content-subtle"
+                  class="rpc-input border-none py-1 flex-1"
                 />
               </div>
               <button
@@ -526,14 +680,14 @@
 
           <div
             id="search_scroll"
-            class="flex-1 mx-4 bg-surface-card rounded-3xl p-3 overflow-y-auto no-scrollbar border border-line/50"
+            class="flex-1 mx-4 rpc-card p-3 overflow-y-auto no-scrollbar"
           >
             <template x-if="search.results.length === 0">
               <div
                 class="flex-1 flex items-center justify-center h-40 text-sm text-content-subtle"
               >
                 <span
-                  x-text="sseState === 'connected' ? 'No results on ' + (search.provider === 'myanimelist' ? 'MyAnimeList' : 'AniList') : 'Daemon is offline'"
+                  x-text="sseState === 'connected' ? 'No results on ' + formatProvider(search.provider) : 'Daemon is offline'"
                 ></span>
               </div>
             </template>
@@ -607,6 +761,11 @@
     </div>
 
     <script>
+      const PROVIDERS = {
+        myanimelist: { full: "MyAnimeList", short: "MAL" },
+        anilist: { full: "AniList", short: "AniList" },
+      };
+
       function animeRpcApp() {
         return {
           view: "config", // 'config' | 'search'
@@ -640,6 +799,106 @@
             hoveredIndex: null,
           },
 
+          tracker: {
+            enabled: false,
+            mode: null,
+            history: [],
+            error: "",
+            historyOpen: true,
+            undoingId: null,
+          },
+
+          formatProvider(provider, { short = false } = {}) {
+            const entry = PROVIDERS[provider?.toLowerCase()];
+            if (!entry) return provider || "";
+            return short ? entry.short : entry.full;
+          },
+
+          providerBadgeClass(provider) {
+            switch (provider?.toLowerCase()) {
+              case "anilist":
+                return "bg-brand-anilist";
+              case "myanimelist":
+                return "bg-brand-mal";
+              default:
+                return "bg-surface-elevated text-content-muted";
+            }
+          },
+
+          async initTracker() {
+            try {
+              const res = await fetch("/tracker/status");
+              if (!res.ok) return;
+              const data = await res.json();
+              this.tracker.enabled = data.enabled;
+              this.tracker.mode = data.mode;
+              this.tracker.history = data.history || [];
+
+              if (this.tracker.enabled) {
+                const es = new EventSource("/tracker/events");
+                es.onmessage = (e) => {
+                  this.tracker.history = JSON.parse(e.data);
+                };
+              }
+            } catch (e) {
+              console.error("Failed to initialize tracker status:", e);
+            }
+          },
+
+          canUndoTracker(entry) {
+            if (entry.undone) return false;
+            const latest = this.tracker.history.find(
+              (h) => h.media_id === entry.media_id && !h.undone,
+            );
+            return latest?.id === entry.id;
+          },
+
+          async undoTracker(id) {
+            if (this.tracker.undoingId) return;
+            this.tracker.error = "";
+            this.tracker.undoingId = id;
+            try {
+              const res = await fetch("/tracker/undo", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ id }),
+              });
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                this.tracker.error = err.error || "Undo failed";
+              }
+            } catch (e) {
+              this.tracker.error = "Failed to reach daemon";
+            } finally {
+              this.tracker.undoingId = null;
+            }
+          },
+
+          formatTimeAgo(timestamp) {
+            const diffSec = Math.max(
+              0,
+              Math.floor((Date.now() - timestamp) / 1000),
+            );
+            if (diffSec < 60) return "just now";
+            const diffMin = Math.floor(diffSec / 60);
+            if (diffMin < 60) return `${diffMin}m ago`;
+            const diffHr = Math.floor(diffMin / 60);
+            if (diffHr < 24) return `${diffHr}h ago`;
+            return `${Math.floor(diffHr / 24)}d ago`;
+          },
+
+          formatTrackerStatus(status) {
+            const labels = {
+              CURRENT: "Watching",
+              COMPLETED: "Completed",
+              REPEATING: "Rewatching",
+              PAUSED: "Paused",
+              DROPPED: "Dropped",
+              PLANNING: "Planning",
+            };
+            return labels[status] || status;
+          },
+
           pushHistory() {
             this.configHistory.push(this.config ? { ...this.config } : {});
             if (this.configHistory.length > 20) this.configHistory.shift();
@@ -671,6 +930,7 @@
           initApp() {
             this.connectSse();
             this.bindKeyboardShortcuts();
+            this.initTracker();
 
             this.$watch("search.hoveredIndex", (idx) => {
               if (idx !== null) {

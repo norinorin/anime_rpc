@@ -15,6 +15,7 @@ from anime_rpc import __name__
 from anime_rpc.cli import CLI_ARGS
 from anime_rpc.config import Config, parse_rpc_config
 from anime_rpc.pollers import PollerStatus
+from anime_rpc.trackers.base_tracker import BaseTracker
 
 if TYPE_CHECKING:
     from collections.abc import Coroutine
@@ -128,6 +129,65 @@ async def pollers_sse_handler(request: Request) -> StreamResponse:
     return response
 
 
+async def tracker_status_handler(request: Request) -> Response:
+    tracker: BaseTracker | None = request.app.get("tracker")
+    return json_response(
+        {
+            "enabled": bool(tracker and tracker.enabled),
+            "mode": tracker.mode.value if tracker else None,
+            "history": tracker.get_history() if tracker else [],
+        }
+    )
+
+
+async def tracker_sse_handler(request: Request) -> StreamResponse:
+    response = StreamResponse(
+        status=200,
+        headers={
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+    await response.prepare(request)
+
+    tracker: BaseTracker | None = request.app.get("tracker")
+    if not tracker or not tracker.enabled:
+        await response.write(b"data: []\n\n")
+        return response
+
+    queue = tracker.subscribe_history()
+    try:
+        await response.write(f"data: {json.dumps(tracker.get_history())}\n\n".encode())
+        # use `is not None` so an empty history list [] does not terminate the stream
+        while (data := await queue.get()) is not None:
+            await response.write(f"data: {json.dumps(data)}\n\n".encode())
+    except (asyncio.CancelledError, ConnectionResetError):
+        pass
+    finally:
+        tracker.unsubscribe_history(queue)
+
+    return response
+
+
+async def tracker_undo_handler(request: Request) -> Response:
+    tracker: BaseTracker | None = request.app.get("tracker")
+    if not tracker or not tracker.enabled:
+        return json_response({"error": "Tracker is not enabled"}, status=400)
+
+    data = await request.json()
+    entry_id = data.get("id")
+    if not entry_id:
+        return json_response({"error": "Missing entry id"}, status=400)
+
+    ok, message = await tracker.undo(entry_id)
+    if not ok:
+        return json_response({"error": message}, status=409)
+
+    return json_response({"status": "ok"})
+
+
 def get_static_path() -> Path:
     try:
         return Path(str(importlib.resources.files(__name__))) / "web" / "static"
@@ -210,9 +270,14 @@ async def _on_shutdown(app: Application) -> None:
     for queue in app.get("sse_clients", []):
         await queue.put(None)
 
+    if tracker := app.get("tracker"):
+        tracker.close()
+
 
 async def get_app(
-    queue: asyncio.Queue[State], metadata_providers: dict[str, BaseMetadataProvider]
+    queue: asyncio.Queue[State],
+    metadata_providers: dict[str, BaseMetadataProvider],
+    tracker: BaseTracker | None,
 ) -> Application:
     app = Application()
     app["metadata_providers"] = metadata_providers
@@ -221,6 +286,7 @@ async def get_app(
         p.origin(): PollerStatus({"active": False, "filedir": None, "display_name": p.display_name})
         for p in CLI_ARGS.pollers
     }
+    app["tracker"] = tracker
 
     app.on_shutdown.append(_on_shutdown)
 
@@ -234,6 +300,9 @@ async def get_app(
     app.router.add_get("/pollers/events", pollers_sse_handler)
     app.router.add_get("/rpc", handle_get_rpc)
     app.router.add_post("/rpc", handle_post_rpc)
+    app.router.add_get("/tracker/status", tracker_status_handler)
+    app.router.add_get("/tracker/events", tracker_sse_handler)
+    app.router.add_post("/tracker/undo", tracker_undo_handler)
     cors = aiohttp_cors.setup(
         app,
         defaults={
@@ -248,7 +317,7 @@ async def get_app(
 
 
 async def start_app(app: Application) -> tuple[AppRunner, TCPSite]:
-    runner = AppRunner(app, handler_cancellation=True)
+    runner = AppRunner(app, handler_cancellation=True, shutdown_timeout=5.0)
     await runner.setup()
     webserver = TCPSite(runner, "127.0.0.1", PORT)
     await webserver.start()

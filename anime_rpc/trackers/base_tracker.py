@@ -1,24 +1,66 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import logging
 import os
 from abc import ABC, abstractmethod
 from enum import StrEnum
-from typing import Any, ClassVar
+from pathlib import Path
+from time import time
+from typing import Any, ClassVar, TypedDict
+from uuid import uuid4
 
 import aiohttp
 import keyring
 from keyring.errors import PasswordDeleteError
 
 from anime_rpc import __name__ as SERVICE_NAME
+from anime_rpc.cache import TRACKER_CACHE_DIR
 from anime_rpc.states import State, WatchingState
 
 _LOGGER = logging.getLogger("tracker")
+MAX_HISTORY_ENTRIES = 50
 
 
 class TrackerMode(StrEnum):
     ANILIST = "anilist"
     MYANIMELIST = "myanimelist"
+
+
+class ListStatus(StrEnum):
+    CURRENT = "CURRENT"
+    COMPLETED = "COMPLETED"
+    PAUSED = "PAUSED"
+    DROPPED = "DROPPED"
+    PLANNING = "PLANNING"
+    REPEATING = "REPEATING"
+
+
+class MediaEntry(TypedDict):
+    media_id: int
+    entry_id: int | None
+    total_episodes: int | None
+    in_list: bool
+    status: ListStatus | None
+    progress: int
+    repeat: int
+
+
+class HistoryEntry(TypedDict):
+    id: str
+    media_id: int
+    title: str
+    url: str
+    was_in_list: bool
+    prev_progress: int
+    new_progress: int
+    prev_status: ListStatus | None
+    new_status: ListStatus
+    prev_repeat: int
+    new_repeat: int
+    timestamp: int  # epoch ms
+    undone: bool
 
 
 def _keyring_account(mode: TrackerMode) -> str:
@@ -54,6 +96,12 @@ class BaseTracker(ABC):
         self._token: str | None = get_tracker_token(self.mode)
         self._disabled: bool = False
 
+        self._url_to_media_id: dict[str, int] = {}
+        self._processed: set[tuple[int, int]] = set()
+        self._in_flight: set[tuple[str, int]] = set()
+        self._history: list[HistoryEntry] = self._load_history()
+        self._listeners: list[asyncio.Queue[list[HistoryEntry] | None]] = []
+
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         if hasattr(cls, "mode"):
@@ -64,18 +112,83 @@ class BaseTracker(ABC):
     def login(cls) -> None: ...
 
     @abstractmethod
-    async def _sync_episode(self, state: State, episode: int) -> None: ...
+    async def _get_entry_by_url(self, url: str) -> MediaEntry | None: ...
+
+    @abstractmethod
+    async def _get_entry_by_id(self, media_id: int) -> MediaEntry | None: ...
+
+    @abstractmethod
+    async def _update_entry(
+        self,
+        media_id: int,
+        progress: int,
+        status: ListStatus,
+        repeat: int | None = None,
+    ) -> bool: ...
+
+    @abstractmethod
+    async def _delete_entry(self, entry: MediaEntry) -> bool: ...
 
     @property
     def enabled(self) -> bool:
         return bool(self._token) and not self._disabled
 
+    @property
+    def _history_path(self) -> Path:
+        return TRACKER_CACHE_DIR / f"{self.mode.value}_history.json"
+
+    def _load_history(self) -> list[HistoryEntry]:
+        if not self._history_path.is_file():
+            return []
+        try:
+            data = json.loads(self._history_path.read_text(encoding="utf-8"))
+            if not isinstance(data, list):
+                return []
+            for entry in data:
+                if entry.get("prev_status"):
+                    entry["prev_status"] = ListStatus(entry["prev_status"])
+                if entry.get("new_status"):
+                    entry["new_status"] = ListStatus(entry["new_status"])
+            return data
+        except Exception:
+            _LOGGER.warning("Failed to load %s history, starting fresh.", self.mode.value)
+            return []
+
+    def _save_history(self) -> None:
+        self._history_path.parent.mkdir(parents=True, exist_ok=True)
+        self._history_path.write_text(
+            json.dumps(self._history[:MAX_HISTORY_ENTRIES], indent=2),
+            encoding="utf-8",
+        )
+
+    def get_history(self) -> list[HistoryEntry]:
+        return list(self._history)
+
+    def subscribe_history(self) -> asyncio.Queue[list[HistoryEntry] | None]:
+        q: asyncio.Queue[list[HistoryEntry] | None] = asyncio.Queue()
+        self._listeners.append(q)
+        return q
+
+    def unsubscribe_history(self, q: asyncio.Queue[list[HistoryEntry] | None]) -> None:
+        if q in self._listeners:
+            self._listeners.remove(q)
+
+    def _broadcast_history(self) -> None:
+        snapshot = self.get_history()
+        for q in self._listeners:
+            q.put_nowait(snapshot)
+
+    def _record_history(self, entry: HistoryEntry) -> None:
+        self._history.insert(0, entry)
+        del self._history[MAX_HISTORY_ENTRIES:]
+        self._save_history()
+        self._broadcast_history()
+
     @staticmethod
     def _parse_episode_number(raw_episode: str) -> int | None:
         if raw_episode == "Movie":
             return 1
-        # Skip fractional specials (e.g. "12.5") so main episode counts aren't skewed
-        if raw_episode.isdigit():
+        if raw_episode.isdigit() and int(raw_episode) > 0:
             return int(raw_episode)
         return None
 
@@ -86,19 +199,159 @@ class BaseTracker(ABC):
         if state.get("watching_state") != WatchingState.PLAYING:
             return
 
-        if not state.get("url"):
+        url = state.get("url", "")
+        if not url:
             return
 
         position = state.get("position", 0)
         duration = state.get("duration", 0)
-        if duration <= 0 or position < 0 or (position / duration) < self.threshold:
+        if duration <= 0 or position < 0:
             return
 
         ep_num = self._parse_episode_number(str(state.get("episode", "")))
         if ep_num is None:
             return
 
-        await self._sync_episode(state, ep_num)
+        known_media_id = self._url_to_media_id.get(url)
+        if (position / duration) < self.threshold:
+            # Allow re-bumping if the user undid an episode and rewound below threshold
+            if known_media_id is not None:
+                self._processed.discard((known_media_id, ep_num))
+            return
+
+        if known_media_id is not None and (known_media_id, ep_num) in self._processed:
+            return
+
+        flight_key = (url, ep_num)
+        if flight_key in self._in_flight:
+            return
+
+        self._in_flight.add(flight_key)
+        try:
+            await self._sync_episode(state, url, ep_num)
+        finally:
+            self._in_flight.discard(flight_key)
+
+    async def _sync_episode(self, state: State, url: str, episode: int) -> None:
+        entry = await self._get_entry_by_url(url)
+        if not entry:
+            return
+
+        media_id = entry["media_id"]
+        self._url_to_media_id[url] = media_id
+        processed_key = (media_id, episode)
+        if processed_key in self._processed:
+            return
+
+        remote_progress = entry["progress"]
+        remote_status = entry["status"]
+        remote_repeat = entry["repeat"]
+        total_episodes = entry["total_episodes"]
+        is_rewatching = bool(state.get("rewatching"))
+
+        if episode <= remote_progress:
+            _LOGGER.debug(
+                "%s progress for media %d is already %d (>= %d), skipping.",
+                self.mode.value,
+                media_id,
+                remote_progress,
+                episode,
+            )
+            self._processed.add(processed_key)
+            return
+
+        next_repeat: int | None = None
+        if total_episodes and episode >= total_episodes:
+            next_status = ListStatus.COMPLETED
+            if remote_status == ListStatus.REPEATING or is_rewatching:
+                next_repeat = remote_repeat + 1
+        elif is_rewatching or remote_status == ListStatus.REPEATING:
+            next_status = ListStatus.REPEATING
+        else:
+            next_status = ListStatus.CURRENT
+
+        if await self._update_entry(media_id, episode, next_status, next_repeat):
+            _LOGGER.info(
+                "Updated %s: %s -> Ep %d (%s)",
+                self.mode.value,
+                state.get("title", media_id),
+                episode,
+                next_status.value,
+            )
+            self._processed.add(processed_key)
+            self._record_history(
+                HistoryEntry(
+                    id=uuid4().hex,
+                    media_id=media_id,
+                    title=state.get("title") or f"Media #{media_id}",
+                    url=url,
+                    was_in_list=entry["in_list"],
+                    prev_progress=remote_progress,
+                    new_progress=episode,
+                    prev_status=remote_status,
+                    new_status=next_status,
+                    prev_repeat=remote_repeat,
+                    new_repeat=next_repeat if next_repeat is not None else remote_repeat,
+                    timestamp=int(time() * 1000),
+                    undone=False,
+                )
+            )
+
+    async def undo(self, entry_id: str) -> tuple[bool, str]:
+        if not self.enabled:
+            return False, "Tracker is not enabled."
+
+        target = next((h for h in self._history if h["id"] == entry_id), None)
+        if not target:
+            return False, "History entry not found."
+        if target["undone"]:
+            return False, "Entry has already been undone."
+
+        latest_for_media = next(
+            (h for h in self._history if h["media_id"] == target["media_id"] and not h["undone"]),
+            None,
+        )
+        if latest_for_media and latest_for_media["id"] != target["id"]:
+            return (
+                False,
+                f"Cannot undo Ep {target['new_progress']}: newer update "
+                f"(Ep {latest_for_media['new_progress']}) exists.",
+            )
+
+        remote = await self._get_entry_by_id(target["media_id"])
+        if not remote or not remote["in_list"]:
+            return False, "Entry no longer exists on tracker."
+
+        if remote["progress"] != target["new_progress"]:
+            return (
+                False,
+                f"Remote progress is now Ep {remote['progress']} "
+                f"(expected Ep {target['new_progress']}).",
+            )
+
+        if not target["was_in_list"]:
+            ok = await self._delete_entry(remote)
+        else:
+            ok = await self._update_entry(
+                target["media_id"],
+                target["prev_progress"],
+                ListStatus(target["prev_status"]) or ListStatus.CURRENT,
+                target["prev_repeat"],
+            )
+
+        if not ok:
+            return False, f"Failed to revert progress on {self.mode.value}."
+
+        target["undone"] = True
+        self._save_history()
+        self._broadcast_history()
+        _LOGGER.info(
+            "Reverted %s: %s -> Ep %d",
+            self.mode.value,
+            target["title"],
+            target["prev_progress"],
+        )
+        return True, "Reverted"
 
     @classmethod
     def create(cls, mode: TrackerMode, session: aiohttp.ClientSession) -> BaseTracker | None:
@@ -111,3 +364,7 @@ class BaseTracker(ABC):
         if not tracker.enabled:
             _LOGGER.debug("No token found for %s; automatic tracking inactive.", mode.value)
         return tracker
+
+    def close(self) -> None:
+        for q in self._listeners:
+            q.put_nowait(None)
