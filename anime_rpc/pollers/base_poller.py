@@ -37,6 +37,18 @@ class BasePoller(ABC):
         self.port = port if port is not None else self.default_port
         self._last_parsed_media_info: tuple[Path, str] = (Path("/"), "")
 
+    @staticmethod
+    def _apply_episode_offset(episode: str, offset: int) -> str:
+        if not offset or episode == "Movie":
+            return episode
+        if episode.isdigit():
+            return str(int(episode) + offset)
+        try:
+            shifted = float(episode) + offset
+            return str(int(shifted)) if shifted.is_integer() else f"{shifted:g}"
+        except ValueError:
+            return episode
+
     @classmethod
     @abstractmethod
     def origin(cls) -> str: ...
@@ -114,7 +126,8 @@ class BasePoller(ABC):
         if not maybe_ep_title:
             return self.get_empty_state()
 
-        state["episode"], ep_title = maybe_ep_title
+        raw_episode, ep_title = maybe_ep_title
+        state["episode"] = self._apply_episode_offset(raw_episode, config["episode_offset"])
 
         # the title of the episode is optional
         if ep_title:

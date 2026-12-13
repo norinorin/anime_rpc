@@ -17,6 +17,7 @@ class Config(TypedDict):
     # OPTIONAL SETTINGS
     url: str                # defaults to ""
     rewatching: bool        # defaults to False
+    episode_offset: int     # defaults to 0
     disable_tracking: bool  # defaults to False
     application_id: int     # defaults to DEFAULT_APPLICATION_ID
     match: str              # will attempt to generate a regex pattern if not set
@@ -36,6 +37,18 @@ def _parse_bool(value: str | int | None) -> bool:
         return bool(int(value))
 
     return False
+
+
+def _parse_int(value: str | int | None, default: int = 0) -> int:
+    if value is None:
+        return default
+    if isinstance(value, int):
+        return value
+    try:
+        return int(value.strip())
+    except ValueError:
+        _LOGGER.warning("Invalid integer %r in .rpc, defaulting to %d", value, default)
+        return default
 
 
 def parse_rpc_config(handle: TextIOWrapper) -> Config:
@@ -64,6 +77,7 @@ def parse_rpc_config(handle: TextIOWrapper) -> Config:
     config.setdefault("url", "")
     config["rewatching"] = bool(_parse_bool(config.get("rewatching")))
     config["disable_tracking"] = bool(_parse_bool(config.get("disable_tracking")))
+    config["episode_offset"] = _parse_int(config.get("episode_offset"), 0)
     config["application_id"] = config.get("application_id", "default")
     return config
 
