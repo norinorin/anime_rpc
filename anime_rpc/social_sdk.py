@@ -11,6 +11,7 @@ from importlib.resources import files
 import cffi
 import keyring
 
+from anime_rpc import __name__ as SERVICE_NAME
 from anime_rpc.cli import CLI_ARGS
 
 DEFAULT_ANIME_APPLICATION_ID = 1088900742523392133
@@ -31,7 +32,6 @@ CPPLUS_BLOCK_PATTERN = re.compile(
     r"^#ifdef __cplusplus\s.*?\s#endif$", re.MULTILINE | re.DOTALL
 )
 SCOPES = "sdk.social_layer_presence openid"
-SERVICE_NAME = "anime_rpc"
 MAX_BUTTONS = 2
 
 

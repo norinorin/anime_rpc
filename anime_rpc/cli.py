@@ -2,7 +2,7 @@ import argparse
 import logging
 import shlex
 
-from anime_rpc import __version__
+from anime_rpc import __name__, __version__
 from anime_rpc.pollers import BasePoller
 
 _LOGGER = logging.getLogger("cli")
@@ -21,7 +21,7 @@ class CLIArgs(argparse.Namespace):
 
 
 _parser = argparse.ArgumentParser(
-    "anime_rpc",
+    __name__,
     description="Discord anime integration (rich presence)",
     formatter_class=lambda prog: argparse.HelpFormatter(prog, max_help_position=40),
 )

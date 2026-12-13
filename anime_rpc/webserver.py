@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 import aiohttp_cors
 from aiohttp.web_response import json_response
 
+from anime_rpc import __name__
 from anime_rpc.cli import CLI_ARGS
 from anime_rpc.config import Config, parse_rpc_config
 from anime_rpc.pollers import PollerStatus
@@ -129,8 +130,8 @@ async def pollers_sse_handler(request: Request) -> StreamResponse:
 
 def get_static_path() -> Path:
     try:
-        return Path(str(importlib.resources.files("anime_rpc"))) / "web" / "static"
-    except Exception:  # noqa: BLE001
+        return Path(str(importlib.resources.files(__name__))) / "web" / "static"
+    except Exception:
         return Path(__file__).parent / "web" / "static"
 
 

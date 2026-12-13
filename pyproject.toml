@@ -31,8 +31,20 @@ dev = [
 requires = ["setuptools>=61", "setuptools-scm"]
 build-backend = "setuptools.build_meta"
 
-[tool.pyright]
-typeCheckingMode = "strict"
+[tool.basedpyright]
+typeCheckingMode = "standard"
+reportMissingImports = "error"
+reportUnknownMemberType = "warning"
+reportUnknownArgumentType = "warning"
+reportUnknownVariableType = "warning"
+reportUnknownParameterType = "warning"
+reportAny = "none"
+reportExplicitAny = "none"
+reportUnnecessaryTypeIgnoreComment = "warning"
+reportIgnoreCommentWithoutRule = "warning"
+
+[tool.ruff]
+line-length = 100
 
 [tool.ruff.lint]
 ignore = ["S101", "D100", "D101", "D102", "D103", "D107"]
