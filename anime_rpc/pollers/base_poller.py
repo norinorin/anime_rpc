@@ -36,6 +36,7 @@ class BasePoller(ABC):
     def __init__(self, port: int | None = None) -> None:
         self.port = port if port is not None else self.default_port
         self._last_parsed_media_info: tuple[Path, str] = (Path("/"), "")
+        self.last_raw_episode: str | None = None
 
     @staticmethod
     def _apply_episode_offset(episode: str, offset: int) -> str:
@@ -108,6 +109,7 @@ class BasePoller(ABC):
 
     def get_state(self, vars_: Vars, config: Config) -> State:
         state: State = self.get_empty_state()
+        self.last_raw_episode = None
 
         if validate_config(config):
             return state
@@ -127,6 +129,7 @@ class BasePoller(ABC):
             return self.get_empty_state()
 
         raw_episode, ep_title = maybe_ep_title
+        self.last_raw_episode = raw_episode
         state["episode"] = self._apply_episode_offset(raw_episode, config["episode_offset"])
 
         # the title of the episode is optional

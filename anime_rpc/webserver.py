@@ -283,7 +283,9 @@ async def get_app(
     app["metadata_providers"] = metadata_providers
     app["sse_clients"] = []
     app["pollers"] = {
-        p.origin(): PollerStatus({"active": False, "filedir": None, "display_name": p.display_name})
+        p.origin(): PollerStatus(
+            {"active": False, "filedir": None, "display_name": p.display_name, "episode": None}
+        )
         for p in CLI_ARGS.pollers
     }
     app["tracker"] = tracker

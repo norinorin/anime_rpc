@@ -71,18 +71,6 @@ async def poll_player(
 
         new_filedir = (vars_ and (fd := vars_.get("filedir")) and Path(fd)) or None
 
-        if app:
-            current = app["pollers"][poller.origin()]
-            new_active = bool(vars_)
-            new_filedir_str = str(new_filedir) if new_filedir else None
-
-            if current["active"] != new_active or current["filedir"] != new_filedir_str:
-                current["active"] = new_active
-                current["filedir"] = new_filedir_str
-
-                for cq in app["sse_clients"]:
-                    cq.put_nowait(app["pollers"])
-
         # user switches folder
         if filedir != new_filedir:
             _ = subscription and file_watcher_manager.unsubscribe(subscription)
@@ -107,6 +95,24 @@ async def poll_player(
 
         if vars_ and config:
             state = poller.get_state(vars_, config)
+
+        if app:
+            current = app["pollers"][poller.origin()]
+            new_active = bool(vars_)
+            new_filedir_str = str(new_filedir) if new_filedir else None
+            new_episode = poller.last_raw_episode if (vars_ and config) else None
+
+            if (
+                current["active"] != new_active
+                or current["filedir"] != new_filedir_str
+                or current["episode"] != new_episode
+            ):
+                current["active"] = new_active
+                current["filedir"] = new_filedir_str
+                current["episode"] = new_episode
+
+                for cq in app["sse_clients"]:
+                    cq.put_nowait(app["pollers"])
 
         await queue.put(state)
 

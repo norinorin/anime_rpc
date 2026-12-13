@@ -11,3 +11,4 @@ class PollerStatus(TypedDict):
     active: bool
     filedir: str | None
     display_name: str
+    episode: str | None

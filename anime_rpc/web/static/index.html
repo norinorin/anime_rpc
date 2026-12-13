@@ -111,6 +111,14 @@
         .rpc-badge {
           @apply text-[10px] tracking-wider px-1.5 py-0.5 rounded border border-line text-content-muted;
         }
+
+        .rpc-stepper-btn {
+          @apply w-6 h-6 rounded-md bg-surface-elevated hover:bg-brand-blue text-content-muted hover:text-white border border-line flex items-center justify-center text-xs font-bold transition-colors;
+        }
+
+        .rpc-number-input {
+          @apply rpc-input w-14 text-center tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none;
+        }
       }
 
       .material-symbols-rounded {
@@ -442,6 +450,75 @@
                 ></div>
                 <kbd class="kbd-tooltip -top-8" x-text="kbdText('Alt+R')"></kbd>
               </button>
+            </div>
+
+            <div class="flex items-center justify-between py-1">
+              <span class="text-sm">Disable tracking</span>
+              <button
+                @click="config.disable_tracking = !config.disable_tracking"
+                class="group rpc-toggle"
+                :class="config.disable_tracking ? 'bg-brand-blue' : 'bg-content-subtle'"
+              >
+                <div
+                  class="rpc-toggle-knob"
+                  :class="config.disable_tracking ? 'translate-x-4' : 'translate-x-0'"
+                ></div>
+                <kbd class="kbd-tooltip -top-8" x-text="kbdText('Alt+T')"></kbd>
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 py-1">
+              <div class="flex flex-col min-w-0">
+                <span class="text-sm">Episode offset</span>
+                <template x-if="episodeTranslationPreview">
+                  <span class="text-[11px] text-content-muted truncate">
+                    <template x-if="episodeTranslationPreview.text">
+                      <span x-text="episodeTranslationPreview.text"></span>
+                    </template>
+                    <template x-if="!episodeTranslationPreview.text">
+                      <span>
+                        <span
+                          x-show="episodeTranslationPreview.isExample"
+                          class="text-content-subtle"
+                          >e.g.
+                        </span>
+                        <span x-text="episodeTranslationPreview.from"></span> →
+                        <span
+                          class="font-semibold"
+                          :class="episodeTranslationPreview.invalid ? 'text-status-danger' : 'text-brand-blue'"
+                          x-text="episodeTranslationPreview.to"
+                        ></span>
+                      </span>
+                    </template>
+                  </span>
+                </template>
+              </div>
+
+              <div class="flex items-center gap-1.5 flex-shrink-0">
+                <button
+                  type="button"
+                  @click="stepEpisodeOffset(-1)"
+                  class="rpc-stepper-btn"
+                  aria-label="Decrease episode offset"
+                >
+                  −
+                </button>
+                <input
+                  type="number"
+                  step="1"
+                  x-model.number="config.episode_offset"
+                  placeholder="0"
+                  class="rpc-number-input"
+                />
+                <button
+                  type="button"
+                  @click="stepEpisodeOffset(1)"
+                  class="rpc-stepper-btn"
+                  aria-label="Increase episode offset"
+                >
+                  +
+                </button>
+              </div>
             </div>
 
             <template x-if="config.image_url">
@@ -786,6 +863,8 @@
             url: "",
             image_url: "",
             rewatching: false,
+            disable_tracking: false,
+            episode_offset: 0,
           },
           configHistory: [],
           configRedoHistory: [],
@@ -1040,6 +1119,63 @@
             }
           },
 
+          get parsedEpisodeOffset() {
+            const n = Number.parseInt(this.config.episode_offset, 10);
+            return Number.isNaN(n) ? 0 : n;
+          },
+
+          stepEpisodeOffset(delta) {
+            this.config.episode_offset = this.parsedEpisodeOffset + delta;
+          },
+
+          applyEpisodeOffset(rawEpisode, offset) {
+            if (!rawEpisode || !offset || rawEpisode === "Movie")
+              return rawEpisode;
+            const num = Number(rawEpisode);
+            if (Number.isNaN(num)) return rawEpisode;
+            return String(num + offset);
+          },
+
+          get episodeTranslationPreview() {
+            const offset = this.parsedEpisodeOffset;
+            const rawEp = this.activePoller?.episode;
+
+            if (rawEp) {
+              if (rawEp === "Movie") {
+                return {
+                  text: "Movie (offset ignored)",
+                  isExample: false,
+                  invalid: false,
+                };
+              }
+              if (offset === 0) {
+                return {
+                  text: `Current: Ep ${rawEp}`,
+                  isExample: false,
+                  invalid: false,
+                };
+              }
+              const translated = this.applyEpisodeOffset(rawEp, offset);
+              const translatedNum = Number(translated);
+              return {
+                from: `Ep ${rawEp}`,
+                to: `Ep ${translated}`,
+                isExample: false,
+                invalid: !Number.isNaN(translatedNum) && translatedNum <= 0,
+              };
+            }
+
+            if (offset === 0) return null;
+
+            const sampleBase = offset < 0 ? 1 - offset : 1;
+            return {
+              from: `Ep ${sampleBase}`,
+              to: `Ep ${sampleBase + offset}`,
+              isExample: true,
+              invalid: false,
+            };
+          },
+
           async loadRpcConfig(filedir) {
             this.pushHistory();
             try {
@@ -1047,7 +1183,15 @@
                 `/rpc?dir=${encodeURIComponent(filedir)}`,
               );
               if (!res.ok) return;
-              this.config = await res.json();
+              const loaded = await res.json();
+              this.config = {
+                title: loaded.title || "",
+                url: loaded.url || "",
+                image_url: loaded.image_url || "",
+                rewatching: Boolean(loaded.rewatching),
+                disable_tracking: Boolean(loaded.disable_tracking),
+                episode_offset: Number(loaded.episode_offset) || 0,
+              };
               this.search.query = this.config.title || this.titlePlaceholder;
             } catch (e) {
               console.error("Failed to load RPC config:", e);
@@ -1067,6 +1211,8 @@
                   url: this.config.url,
                   image_url: this.config.image_url,
                   rewatching: this.config.rewatching,
+                  disable_tracking: this.config.disable_tracking,
+                  episode_offset: this.parsedEpisodeOffset,
                 }),
               });
 
@@ -1086,6 +1232,8 @@
               url: "",
               image_url: "",
               rewatching: false,
+              disable_tracking: false,
+              episode_offset: 0,
             };
             this.activeFiledir = null;
             this.titlePlaceholder = "";
@@ -1284,6 +1432,12 @@
               if (e.altKey && key === "r") {
                 e.preventDefault();
                 this.config.rewatching = !this.config.rewatching;
+                return;
+              }
+
+              if (e.altKey && key === "t") {
+                e.preventDefault();
+                this.config.disable_tracking = !this.config.disable_tracking;
                 return;
               }
 
