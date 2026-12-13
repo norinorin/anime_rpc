@@ -69,7 +69,7 @@ def build_filename_pattern(filenames: list[str]) -> str | None:
 
 def commonsuffix(filenames: list[str]) -> str:
     rev = [f[::-1] for f in filenames]
-    return commonprefix(rev)[::-1]
+    return commonprefix(rev)[::-1]  # noqa: RUF071
 
 
 def analyse_side(strings: list[str]) -> tuple[str, int]:
@@ -86,7 +86,7 @@ def analyse_side(strings: list[str]) -> tuple[str, int]:
         pat = "".join(".*" if i % 2 else _escape_normalise_regex(p) for i, p in enumerate(parts))
         return pat, 0
 
-    cp = commonprefix(clean)
+    cp = commonprefix(clean)  # noqa: RUF071
     cs = commonsuffix(clean)
 
     # prevent static affixes from stealing partial alphabetical words from the title
@@ -153,11 +153,11 @@ def infer_episode_pattern(
             )
 
         candidate_anchors: set[tuple[str, str]] = set()
-        candidate_anchors.add((commonsuffix(befores), commonprefix(afters)))
+        candidate_anchors.add((commonsuffix(befores), commonprefix(afters)))  # noqa: RUF071
         for i in range(len(befores)):
             for j in range(i + 1, len(befores)):
                 bc = commonsuffix([befores[i], befores[j]])
-                ac = commonprefix([afters[i], afters[j]])
+                ac = commonprefix([afters[i], afters[j]])  # noqa: RUF071
                 candidate_anchors.add((bc, ac))
 
         best_matches: list[tuple[int, tuple[int, int]]] = []
