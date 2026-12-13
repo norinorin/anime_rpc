@@ -15,10 +15,11 @@ class Config(TypedDict):
     image_url: str
 
     # OPTIONAL SETTINGS
-    url: str             # defaults to ""
-    rewatching: bool     # defaults to False
-    application_id: int  # defaults to DEFAULT_APPLICATION_ID
-    match: str           # will attempt to generate a regex pattern if not set
+    url: str                # defaults to ""
+    rewatching: bool        # defaults to False
+    disable_tracking: bool  # defaults to False
+    application_id: int     # defaults to DEFAULT_APPLICATION_ID
+    match: str              # will attempt to generate a regex pattern if not set
 
 
 def _parse_bool(value: str | int | None) -> bool:
@@ -62,6 +63,7 @@ def parse_rpc_config(handle: TextIOWrapper) -> Config:
     # optional settings
     config.setdefault("url", "")
     config["rewatching"] = bool(_parse_bool(config.get("rewatching")))
+    config["disable_tracking"] = bool(_parse_bool(config.get("disable_tracking")))
     config["application_id"] = config.get("application_id", "default")
     return config
 

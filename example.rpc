@@ -39,3 +39,7 @@ rewatching=1
 # for a generic "Watching a stream" presence
 # defaults to Anime if not set
 # application_id=1337621628179316848
+
+# automatic episode tracking is enabled by default when logged in;
+# uncomment to disable tracking for this folder
+# disable_tracking=1

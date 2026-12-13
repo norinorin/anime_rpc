@@ -4,6 +4,7 @@ import shlex
 
 from anime_rpc import __name__, __version__
 from anime_rpc.pollers import BasePoller
+from anime_rpc.trackers.base_tracker import TrackerMode
 
 _LOGGER = logging.getLogger("cli")
 _MINIMUM_INTERVAL = 5
@@ -18,6 +19,10 @@ class CLIArgs(argparse.Namespace):
     periodic_forced_updates: bool
     use_oauth2: bool
     verbose: bool
+    tracker_mode: TrackerMode
+    tracker_threshold: float
+    tracker_login: bool
+    tracker_logout: bool
 
 
 _parser = argparse.ArgumentParser(
@@ -106,6 +111,42 @@ _parser.add_argument(
     action="store_true",
     help="enable verbose logging",
     default=False,
+)
+
+
+def _parse_threshold(value: str) -> float:
+    try:
+        num = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid threshold: {value!r}") from exc
+    if not (1 <= num <= 100):
+        raise argparse.ArgumentTypeError("threshold must be between 1 and 100")
+    return num
+
+
+_parser.add_argument(
+    "--tracker-mode",
+    type=TrackerMode,
+    choices=list(TrackerMode),
+    default=TrackerMode.ANILIST,
+    help="anime list tracker to use (default: anilist)",
+)
+_parser.add_argument(
+    "--tracker-threshold",
+    type=_parse_threshold,
+    default=80.0,
+    metavar="PERCENT",
+    help="percentage of episode duration watched before bumping progress (1-100, default: 80)",
+)
+_parser.add_argument(
+    "--tracker-login",
+    action="store_true",
+    help="authenticate and store token in the system keyring for --tracker-mode, then exit",
+)
+_parser.add_argument(
+    "--tracker-logout",
+    action="store_true",
+    help="remove stored keyring token for --tracker-mode, then exit",
 )
 CLI_ARGS, _unknown_args = _parser.parse_known_args(namespace=CLIArgs)
 CLI_ARGS.periodic_forced_updates = CLI_ARGS.interval >= _MINIMUM_INTERVAL

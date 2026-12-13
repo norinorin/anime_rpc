@@ -15,16 +15,16 @@
 
 ## Features
 
-- **Discord Rich Presence without running Discord**  
+- **Discord Rich Presence without running Discord**\
   Show what you’re watching without needing the Discord client open via OAuth2.
 
-- **Automatic anime episode & metadata scraping**  
+- **Automatic anime episode & metadata scraping**\
   Scrapes anime details and episode info from MyAnimeList with caching.
 
-- **Dynamic activity name**  
+- **Dynamic activity name**\
   The activity status adapts to what you’re watching, showing the anime title instead of a generic label on the member list (see [#14](https://github.com/norinorin/anime_rpc/pull/14)).
 
-- **Userscripts for power users**  
+- **Userscripts for power users**\
   Easily write your own custom scripts to support any streaming service (see [examples](/userscripts/services/)).
 
 ## Installation
@@ -110,14 +110,15 @@ Refer to [the example config](example.rpc) to get started.
 
 ##### See the table below for more information:
 
-| Key             | Default Value                                           | Description                                                                                                                                                          |
-| --------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| title\*         | Scraped from MAL if `url` is a MAL URL                  | Title of the anime, used in the Rich Presence.                                                                                                                       |
-| match\*         | Auto-generated if folder has more than one video file   | Regex pattern used to extract episode metadata from filenames. Must include a named group `ep` that matches numbers, or use `movie` for movies.                      |
-| image_url?      | AniList logo, or scraped from MAL if `url` is a MAL URL | Image shown in Rich Presence.                                                                                                                                        |
-| url?            | `""`                                                    | Set to a MAL URL to enable scraping for metadata and episode titles.                                                                    |
-| rewatching?     | `0`                                                     | Set to `1` if you're rewatching the anime.                                                                                                                           |
-| application_id? | `1088900742523392133` (anime)                           | Discord application ID. To display "Watching a stream" instead for non-anime use, use `stream`. Otherwise, you can create your own app and use its `application_id`. |
+| Key               | Default Value                                           | Description                                                                                                                                                          |
+| ----------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| title\*           | Scraped from MAL if `url` is a MAL URL                  | Title of the anime, used in the Rich Presence.                                                                                                                       |
+| match\*           | Auto-generated if folder has more than one video file   | Regex pattern used to extract episode metadata from filenames. Must include a named group `ep` that matches numbers, or use `movie` for movies.                      |
+| image_url?        | AniList logo, or scraped from MAL if `url` is a MAL URL | Image shown in Rich Presence.                                                                                                                                        |
+| url?              | `""`                                                    | Set to a MAL URL to enable scraping for metadata and episode titles.                                                                                                 |
+| rewatching?       | `0`                                                     | Set to `1` if you're rewatching the anime.                                                                                                                           |
+| application_id?   | `1088900742523392133` (anime)                           | Discord application ID. To display "Watching a stream" instead for non-anime use, use `stream`. Otherwise, you can create your own app and use its `application_id`. |
+| disable_tracking? | `0`                                                     | Tracking is enabled by default when logged in via --tracker-login; set to `1` to disable tracking for a specific folder.                                             |
 
 \* If one of these is missing, the folder is ignored.
 

@@ -27,6 +27,7 @@ from anime_rpc.presence import Presence, UpdateFlag
 from anime_rpc.social_sdk import Discord
 from anime_rpc.states import State, get_states_logger, validate_state
 from anime_rpc.timer import Timer
+from anime_rpc.trackers.base_tracker import BaseTracker, delete_tracker_token
 from anime_rpc.ux import init_logging
 from anime_rpc.webserver import PORT, get_app, start_app
 
@@ -87,9 +88,7 @@ async def poll_player(
             _ = subscription and file_watcher_manager.unsubscribe(subscription)
             filedir = new_filedir
             subscription = (
-                file_watcher_manager.subscribe(
-                    filedir / ".rpc", parser=parse_rpc_config
-                )
+                file_watcher_manager.subscribe(filedir / ".rpc", parser=parse_rpc_config)
                 if filedir
                 else None
             )
@@ -162,6 +161,7 @@ async def consumer_loop(
     queue: asyncio.Queue[State],
     metadata_providers: dict[str, BaseMetadataProvider],
     discord: Discord,
+    tracker: BaseTracker | None,
 ) -> None:
     presence = Presence(discord)
     timer = Timer()
@@ -175,14 +175,10 @@ async def consumer_loop(
         return asyncio.wait_for(queue.get(), timeout=1)
 
     states_logger = get_states_logger(verbose=CLI_ARGS.verbose)
-    queue_get = (
-        _queue_get_with_timeout if CLI_ARGS.periodic_forced_updates else queue.get
-    )
+    queue_get = _queue_get_with_timeout if CLI_ARGS.periodic_forced_updates else queue.get
 
     while not event.is_set():
-        state, last_origin = await drain_queue(
-            event, queue, queue_get, last_origin, last_state
-        )
+        state, last_origin = await drain_queue(event, queue, queue_get, last_origin, last_state)
 
         if state is None:
             continue
@@ -207,6 +203,9 @@ async def consumer_loop(
             _LOGGER.debug("Overriding invalid state with an empty one...")
             state = State()
 
+        if tracker:
+            await tracker.update(state)
+
         flags = timer.tick(state, flags)
 
         try:
@@ -225,6 +224,7 @@ async def async_main() -> None:
     event = asyncio.Event()
     session = aiohttp.ClientSession()
     file_watcher_manager = FileWatcherManager(loop=asyncio.get_running_loop())
+    tracker = BaseTracker.create(CLI_ARGS.tracker_mode, session)
 
     _metadata_providers = [
         MALMetadataProvider(session, file_watcher_manager),
@@ -258,16 +258,14 @@ async def async_main() -> None:
 
         tasks.append(
             asyncio.create_task(
-                consumer_loop(event, queue, metadata_providers, discord),
+                consumer_loop(event, queue, metadata_providers, discord, tracker),
                 name="consumer",
             )
         )
         tasks.extend(
             [
                 asyncio.create_task(
-                    poll_player(
-                        poller, event, queue, session, file_watcher_manager, app
-                    ),
+                    poll_player(poller, event, queue, session, file_watcher_manager, app),
                     name=poller.__class__.__name__,
                 )
                 for poller in CLI_ARGS.pollers
@@ -305,12 +303,32 @@ def _sigint_callback(event: asyncio.Event) -> None:
 
 def main() -> None:
     init_logging()
+
+    try:
+        if CLI_ARGS.tracker_logout:
+            if delete_tracker_token(CLI_ARGS.tracker_mode):
+                _LOGGER.info("Removed %s token from keyring.", CLI_ARGS.tracker_mode.value)
+            else:
+                _LOGGER.info("No %s token found in keyring.", CLI_ARGS.tracker_mode.value)
+            return
+
+        if CLI_ARGS.tracker_login:
+            tracker_cls = BaseTracker.registry.get(CLI_ARGS.tracker_mode)
+            if tracker_cls is None:
+                _LOGGER.error("Tracker mode %r is not supported yet.", CLI_ARGS.tracker_mode.value)
+                sys.exit(1)
+            tracker_cls.login()
+            return
+    except KeyboardInterrupt:
+        print()
+        _LOGGER.info("Exitting...")
+        return
+
     print_cli_args()
 
     if not (CLI_ARGS.pollers or CLI_ARGS.enable_webserver):
         _LOGGER.error(
-            "Nothing to run: use --pollers or --enable-webserver. "
-            "Try --help for usage details."
+            "Nothing to run: use --pollers or --enable-webserver. Try --help for usage details."
         )
         sys.exit(1)
 

@@ -26,6 +26,7 @@ class State(TypedDict, total=False):
     image_url: str
     url: str
     rewatching: bool
+    disable_tracking: bool
     watching_state: WatchingState
     display_name: str
 
@@ -39,7 +40,7 @@ class State(TypedDict, total=False):
     application_id: int | str
 
 
-_KEYS_TO_IGNORE_CMP: tuple[str, ...] = ("position", "origin")
+_KEYS_TO_IGNORE_CMP: tuple[str, ...] = ("position", "origin", "disable_tracking")
 _KEYS_TO_IGNORE_LOG: tuple[str, ...] = ("position", "duration")
 
 

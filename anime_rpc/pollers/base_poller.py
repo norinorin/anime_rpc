@@ -131,6 +131,7 @@ class BasePoller(ABC):
         # which are set during config parsing, this won't raise KeyError
         state["url"] = config["url"]
         state["watching_state"] = vars_["state"]
+        state["disable_tracking"] = config["disable_tracking"]
         state["application_id"] = config["application_id"]
         return state
 
