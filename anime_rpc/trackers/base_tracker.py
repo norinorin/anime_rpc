@@ -141,9 +141,7 @@ class BaseTracker(ABC):
         if not self._history_path.is_file():
             return []
         try:
-            data = json.loads(self._history_path.read_text(encoding="utf-8"))
-            if not isinstance(data, list):
-                return []
+            data: list[HistoryEntry] = json.loads(self._history_path.read_text(encoding="utf-8"))
             for entry in data:
                 if entry.get("prev_status"):
                     entry["prev_status"] = ListStatus(entry["prev_status"])

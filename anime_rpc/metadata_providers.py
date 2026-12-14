@@ -490,7 +490,7 @@ class AniListMetadataProvider(_CachingMetadataProvider, SearchProvider):
               }
           }
         """
-        payload = {"query": gql_query, "variables": {"id": int(id_)}}
+        payload: dict[str, Any] = {"query": gql_query, "variables": {"id": int(id_)}}
         data = await self._post_json(self.API_URL, payload, dict)
 
         if isinstance(data, HTTPStatus):
@@ -548,7 +548,7 @@ class AniListMetadataProvider(_CachingMetadataProvider, SearchProvider):
               }
           }
         """
-        payload = {"query": gql_query, "variables": {"search": query}}
+        payload: dict[str, Any] = {"query": gql_query, "variables": {"search": query}}
         data = await self._post_json(self.API_URL, payload, dict)
         if isinstance(data, HTTPStatus):
             return data

@@ -5,7 +5,7 @@ import shutil
 import sys
 from typing import TextIO, TypeAlias
 
-import coloredlogs  # type: ignore[reportMissingTypeStubs]
+import coloredlogs
 
 from anime_rpc.cli import CLI_ARGS
 
@@ -25,10 +25,7 @@ class GroupedStreamHandler(logging.StreamHandler[TextIO]):
     def _get_visual_lines(self, msg: str) -> int:
         columns = shutil.get_terminal_size().columns or 80
         clean_msg = ANSI_ESCAPE.sub("", msg)
-        return sum(
-            max(1, (len(line) + columns - 1) // columns)
-            for line in clean_msg.split("\n")
-        )
+        return sum(max(1, (len(line) + columns - 1) // columns) for line in clean_msg.split("\n"))
 
     def _maybe_write_non_tty_summary(self) -> None:
         if self.is_tty or self.count <= 1 or self.last_record is None:
@@ -51,9 +48,7 @@ class GroupedStreamHandler(logging.StreamHandler[TextIO]):
                 # \033[J    : clear from the cursor to the end of the screen
                 # \033[90m  : gray colour
                 formatted_msg = f"{msg} \033[90m[{self.count}x]\033[0m"
-                self.stream.write(
-                    f"\033[{self.last_visual_lines}A\033[J{formatted_msg}\n"
-                )
+                self.stream.write(f"\033[{self.last_visual_lines}A\033[J{formatted_msg}\n")
                 self.stream.flush()
                 self.last_visual_lines = self._get_visual_lines(formatted_msg)
                 return
@@ -77,11 +72,7 @@ class GroupedStreamHandler(logging.StreamHandler[TextIO]):
 def init_logging():
     logging.getLogger("watchdog").setLevel(logging.WARNING)
 
-    level = (
-        "DEBUG"
-        if CLI_ARGS.verbose
-        else os.getenv("ANIME_RPC_LOG_LEVEL", "INFO").upper()
-    )
+    level = "DEBUG" if CLI_ARGS.verbose else os.getenv("ANIME_RPC_LOG_LEVEL", "INFO").upper()
 
     coloredlogs.install(level=level)  # type: ignore[reportUnknownMemberType]
 

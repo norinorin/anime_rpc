@@ -232,7 +232,7 @@ async def async_main() -> None:
     file_watcher_manager = FileWatcherManager(loop=asyncio.get_running_loop())
     tracker = BaseTracker.create(CLI_ARGS.tracker_mode, session)
 
-    _metadata_providers = [
+    _metadata_providers: list[BaseMetadataProvider] = [
         MALMetadataProvider(session, file_watcher_manager),
         AniListMetadataProvider(session, file_watcher_manager),
     ]

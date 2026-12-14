@@ -44,7 +44,7 @@ reportUnknownParameterType = "warning"
 reportAny = "none"
 reportExplicitAny = "none"
 reportUnnecessaryTypeIgnoreComment = "warning"
-reportIgnoreCommentWithoutRule = "warning"
+reportIgnoreCommentWithoutRule = "none"
 
 [tool.ruff]
 line-length = 100

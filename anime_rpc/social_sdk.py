@@ -73,23 +73,23 @@ def _dec_c_str(msg: cffi.FFI.CData) -> str:
 
 def _enc_c_str(msg: str) -> tuple[cffi.FFI.CData, cffi.FFI.CData]:
     if not msg:
-        return ffi.NULL, ffi.NULL  # type: ignore
+        return ffi.NULL, ffi.NULL
 
     byte_string = msg.encode("utf-8")
-    buffer = ffi.new("char[]", byte_string)  # type: ignore
-    discord_string_ptr = ffi.new(  # type: ignore
+    buffer = ffi.new("char[]", byte_string)
+    discord_string_ptr = ffi.new(
         "Discord_String *",
         {
-            "ptr": ffi.cast("uint8_t *", buffer),  # type: ignore
-            "size": len(byte_string),  # type: ignore
+            "ptr": ffi.cast("uint8_t *", buffer),
+            "size": len(byte_string),
         },
     )
-    return discord_string_ptr, buffer  # type: ignore
+    return discord_string_ptr, buffer
 
 
 def _handle_discord_error(scope: str, error: cffi.FFI.CData, convert: cffi.FFI.CData) -> None:
-    error_ptr = ffi.new("Discord_String *")  # type: ignore
-    convert(error, error_ptr)  # type: ignore
+    error_ptr = ffi.new("Discord_String *")
+    convert(error, error_ptr)
     error_str = _dec_c_str(error_ptr[0])  # type: ignore
     _LOGGER.error("%s error: %s", scope, error_str or "unknown error")
 
@@ -122,12 +122,12 @@ def _log_callback(message_struct, severity, user_data) -> None:  # type: ignore
         _LOGGER.info("Connected to Discord!")
         if instance.current_activity:
             _LOGGER.info("Restoring current activity...")
-            instance.set_activity(**instance.current_activity)  # type: ignore
+            instance.set_activity(**instance.current_activity)
 
 
 @ffi.callback("void(Discord_Client_Status, Discord_Client_Error, int32_t, void *)")
-def _status_changed_callback(status, error, error_detail, user_data):  # type: ignore
-    status_ptr = ffi.new("Discord_String *")  # type: ignore
+def _status_changed_callback(status, error, _error_detail, _user_data):  # type: ignore
+    status_ptr = ffi.new("Discord_String *")
     C.Discord_Client_StatusToString(status, status_ptr)  # type: ignore
     _LOGGER.debug("Status changed: %s", _dec_c_str(status_ptr[0]))  # type: ignore
 
@@ -151,7 +151,7 @@ def _authorize_callback(result_ptr, code, redirect_uri, user_data):  # type: ign
         if C.Discord_ClientResult_Successful(result_ptr):  # type: ignore
             _LOGGER.info("Getting access token...")
 
-            verifier_str_ptr = ffi.new("Discord_String *")  # type: ignore
+            verifier_str_ptr = ffi.new("Discord_String *")
             C.Discord_AuthorizationCodeVerifier_Verifier(  # type: ignore
                 instance.code_verifier, verifier_str_ptr
             )
@@ -181,8 +181,8 @@ def _token_exchange_callback(
     access_token,  # type: ignore
     refresh_token,  # type: ignore
     token_type,  # type: ignore
-    expires_in,  # type: ignore
-    scopes,  # type: ignore
+    _expires_in,  # type: ignore
+    _scopes,  # type: ignore
     user_data,  # type: ignore
 ):
     instance = ffi.from_handle(user_data)  # type: ignore
@@ -242,7 +242,7 @@ def _update_presence_callback(result_ptr, user_data):  # type: ignore
 class Discord:
     def __init__(self) -> None:
         self.last_application_id = None
-        self.client = None  # type: ignore
+        self.client = None
         self.thread: threading.Thread | None = None
         self.code_verifier = None
         self.sent_disconnection_warning = False
@@ -250,7 +250,7 @@ class Discord:
         self.self_handle = None
 
     def _create_options(self) -> cffi.FFI.CData:
-        options = ffi.new("Discord_ClientCreateOptions*")  # type: ignore
+        options = ffi.new("Discord_ClientCreateOptions*")
         C.Discord_ClientCreateOptions_Init(options)  # type: ignore
         return options
 
@@ -259,10 +259,10 @@ class Discord:
             raise RuntimeError("Discord client is already initialised")
 
         if self.self_handle is None:
-            self.self_handle = ffi.new_handle(self)  # type: ignore
+            self.self_handle = ffi.new_handle(self)
 
         _LOGGER.debug("Initializing Discord client, with app id: %d", DEFAULT_ANIME_APPLICATION_ID)
-        self.client = ffi.new("Discord_Client*")  # type: ignore
+        self.client = ffi.new("Discord_Client*")
         options = self._create_options()
         try:
             C.Discord_Client_InitWithOptions(self.client, options)  # type: ignore
@@ -348,7 +348,7 @@ class Discord:
             self.thread.start()
             return
 
-        while self.client is not None:  # type: ignore
+        while self.client is not None:
             C.Discord_RunCallbacks()  # type: ignore
             time.sleep(1 / 100)
 
@@ -356,7 +356,7 @@ class Discord:
         if self.client is None:
             raise RuntimeError("Discord client is not initialised")
         _LOGGER.debug("Stopping internal loop")
-        self.drop()  # type: ignore
+        self.drop()
         if self.thread is not None:
             self.thread.join()
             self.thread = None
@@ -367,13 +367,13 @@ class Discord:
 
         _LOGGER.info("Starting authorization flow...")
 
-        self.code_verifier = ffi.new("Discord_AuthorizationCodeVerifier*")  # type: ignore
+        self.code_verifier = ffi.new("Discord_AuthorizationCodeVerifier*")
         C.Discord_Client_CreateAuthorizationCodeVerifier(  # type: ignore
             self.client,
             self.code_verifier,
         )
 
-        args = ffi.new("Discord_AuthorizationArgs *")  # type: ignore
+        args = ffi.new("Discord_AuthorizationArgs *")
         C.Discord_AuthorizationArgs_Init(args)  # type: ignore
 
         try:
@@ -382,7 +382,7 @@ class Discord:
             ptr, _buf = _enc_c_str(SCOPES)
             C.Discord_AuthorizationArgs_SetScopes(args, ptr[0])  # type: ignore
 
-            challenge_ptr = ffi.new("Discord_AuthorizationCodeChallenge *")  # type: ignore
+            challenge_ptr = ffi.new("Discord_AuthorizationCodeChallenge *")
             C.Discord_AuthorizationCodeVerifier_Challenge(  # type: ignore
                 self.code_verifier, challenge_ptr
             )
@@ -480,7 +480,7 @@ class Discord:
         garbages: list[tuple[cffi.FFI.CData, Callable[[Any], None] | None]] = []
 
         try:
-            activity = ffi.new("Discord_Activity *")  # type: ignore
+            activity = ffi.new("Discord_Activity *")
             C.Discord_Activity_Init(activity)  # type: ignore
             C.Discord_Activity_SetType(activity, type_)  # type: ignore
             garbages.append((activity, C.Discord_Activity_Drop))  # type: ignore
@@ -506,7 +506,7 @@ class Discord:
                 garbages.append((buf, None))
 
             if start > 0:
-                timestamps = ffi.new("Discord_ActivityTimestamps *")  # type: ignore
+                timestamps = ffi.new("Discord_ActivityTimestamps *")
                 C.Discord_ActivityTimestamps_Init(timestamps)  # type: ignore
                 C.Discord_ActivityTimestamps_SetStart(timestamps, start)  # type: ignore
                 if end > 0:
@@ -516,7 +516,7 @@ class Discord:
 
             # I'm assuming the URL won't even show so don't bother checking for URLs here
             if large_image or large_text or small_image or small_text:
-                assets = ffi.new("Discord_ActivityAssets *")  # type: ignore
+                assets = ffi.new("Discord_ActivityAssets *")
                 C.Discord_ActivityAssets_Init(assets)  # type: ignore
                 garbages.append((assets, C.Discord_ActivityAssets_Drop))  # type: ignore
 
@@ -577,7 +577,7 @@ class Discord:
                 if not label or not url:
                     continue
 
-                c_button = ffi.new("Discord_ActivityButton *")  # type: ignore
+                c_button = ffi.new("Discord_ActivityButton *")
                 C.Discord_ActivityButton_Init(c_button)  # type: ignore
 
                 ptr, buf = _enc_c_str(label)
@@ -592,20 +592,18 @@ class Discord:
                 garbages.append((c_button, C.Discord_ActivityButton_Drop))  # type: ignore
 
             if status_display_type > 0:
-                c_display_type = ffi.new(  # type: ignore
-                    "Discord_StatusDisplayTypes *", status_display_type
-                )
+                c_display_type = ffi.new("Discord_StatusDisplayTypes *", status_display_type)
                 C.Discord_Activity_SetStatusDisplayType(activity, c_display_type)  # type: ignore
 
             future_handle = ffi.NULL
             if future:
-                future_handle = ffi.new_handle(future)  # type: ignore
+                future_handle = ffi.new_handle(future)
                 future._handle = future_handle  # type: ignore
 
             C.Discord_Client_UpdateRichPresence(  # type: ignore
                 self.client,
                 activity,
-                _update_presence_callback,  # type: ignore
+                _update_presence_callback,
                 ffi.NULL,
                 future_handle,
             )
