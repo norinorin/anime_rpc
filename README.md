@@ -18,8 +18,8 @@
 - **Discord Rich Presence without running Discord**\
   Show what you’re watching without needing the Discord client open via OAuth2.
 
-- **Automatic anime episode & metadata scraping**\
-  Scrapes anime details and episode info from MyAnimeList with caching.
+- **Automatic anime episode tracking & metadata scraping**\
+  Sync episodes, as well as scrape anime details and episode info from MyAnimeList/AniList with caching.
 
 - **Dynamic activity name**\
   The activity status adapts to what you’re watching, showing the anime title instead of a generic label on the member list (see [#14](https://github.com/norinorin/anime_rpc/pull/14)).
@@ -63,6 +63,10 @@ programs.anime_rpc = {
   ui.enable = true;
   settings = {
     webserver.enable = true;
+    tracker = {
+      mode = "anilist";
+      threshold = 80;
+    };
     pollers = {
       # this requires an overlay to patch the simple-mpv-webui script
       # `nixpkgs.overlays = [inputs.anime_rpc.overlays.default];`
@@ -87,9 +91,17 @@ There are two ways to set the metadata:
 
 <details>
 
-<summary>1. Automatically via MAL scraper (recommended)</summary>
+<summary>1. Automatically via WebUI (recommended)</summary>
 
-To use the scraper, you only need to set the `url` key to the respective MAL page. This will automatically get the title, image URL, and episode titles (if run using `--fetch-episode-titles`) for the presence.
+To use the WebUI, run `anime_rpc` with the `--enable-webserver` flag, and head to `http://127.0.0.1:56727`.
+
+</details>
+
+<details>
+
+<summary>2. Automatically via scraper</summary>
+
+To use the scraper, you only need to set the `url` key to the respective MAL/AniList page. This will automatically get the title, image URL, and episode titles (if run using `--fetch-episode-titles`) for the presence.
 
 Example:
 
@@ -102,7 +114,7 @@ url=https://myanimelist.net/anime/21/One_Piece
 
 <details>
 
-<summary>2. Manually</summary>
+<summary>3. Manually</summary>
 
 Refer to [the example config](example.rpc) to get started.
 
@@ -110,15 +122,16 @@ Refer to [the example config](example.rpc) to get started.
 
 ##### See the table below for more information:
 
-| Key               | Default Value                                           | Description                                                                                                                                                          |
-| ----------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| title\*           | Scraped from MAL if `url` is a MAL URL                  | Title of the anime, used in the Rich Presence.                                                                                                                       |
-| match\*           | Auto-generated if folder has more than one video file   | Regex pattern used to extract episode metadata from filenames. Must include a named group `ep` that matches numbers, or use `movie` for movies.                      |
-| image_url?        | AniList logo, or scraped from MAL if `url` is a MAL URL | Image shown in Rich Presence.                                                                                                                                        |
-| url?              | `""`                                                    | Set to a MAL URL to enable scraping for metadata and episode titles.                                                                                                 |
-| rewatching?       | `0`                                                     | Set to `1` if you're rewatching the anime.                                                                                                                           |
-| application_id?   | `1088900742523392133` (anime)                           | Discord application ID. To display "Watching a stream" instead for non-anime use, use `stream`. Otherwise, you can create your own app and use its `application_id`. |
-| disable_tracking? | `0`                                                     | Tracking is enabled by default when logged in via --tracker-login; set to `1` to disable tracking for a specific folder.                                             |
+| Key               | Default Value                                                                                                            | Editable on WebUI | Description                                                                                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------ | :---------------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| title\*           | Scraped from the respective provider if `url` is a supported metadata provider URL                                       |        Yes        | Title of the anime, used in the Rich Presence.                                                                                                                       |
+| match\*           | Auto-generated if folder has more than one video file or `url` belongs to a movie entry on a supported metadata provider |        No         | Regex pattern used to extract episode metadata from filenames. Must include a named group `ep` that matches numbers, or use `movie` for movies.                      |
+| image_url?        | AniList logo, or scraped from the respective provider if `url` is a supported metadata provider URL                      |        Yes        | Image shown in Rich Presence.                                                                                                                                        |
+| url?              | `""`                                                                                                                     |        Yes        | Set to a supported metadata provider URL to enable scraping for metadata and episode titles (see [Metadata Providers](#2-metadata-providers)).                       |
+| rewatching?       | `0`                                                                                                                      |        Yes        | Set to `1` if you're rewatching the anime. This value is managed automatically if you have tracker enabled.                                                          |
+| application_id?   | `1088900742523392133` (anime)                                                                                            |        No         | Discord application ID. To display "Watching a stream" instead for non-anime use, use `stream`. Otherwise, you can create your own app and use its `application_id`. |
+| disable_tracking? | `0`                                                                                                                      |        Yes        | Tracking is enabled by default when logged in via --tracker-login; set to `1` to disable tracking for a specific folder.                                             |
+| episode_offset?   | `0`                                                                                                                      |        Yes        | Shift episode number, e.g., a value of `-12` will shift EP 13 -> 1 in Season 2.                                                                                      |
 
 \* If one of these is missing, the folder is ignored.
 
@@ -133,7 +146,20 @@ Refer to [the example config](example.rpc) to get started.
 | mpv      | `--poller mpv-webui[:port]` | Polls mpv via [simple-mpv-webui](https://github.com/open-dynaMIX/simple-mpv-webui). Port defaults to **8080**. |
 | mpc      | `--poller mpc[:port]`       | Polls MPC via its web interface. Port defaults to **13579**.                                                   |
 
-### 2. Userscripts (Web Streaming)
+### 2. Metadata Providers
+
+Setting `url` in `.rpc` to an anime's page on one of these supported platforms enables automatic metadata scraping and episode tracking:
+
+| Provider    | Metadata | Tracking<sup>a</sup> | Episode Title Fetching<sup>b</sup> | Note                                                       |
+| ----------- | :------: | :------------------: | :--------------------------------: | ---------------------------------------------------------- |
+| MyAnimeList |   Yes    |          No          |                Yes                 | -                                                          |
+| AniList     |   Yes    |         Yes          |              Partial               | Episode title fetching is delegated to MAL when available. |
+
+<sup>a</sup> For automatic episode tracking, use `--tracker-login` first with the corresponding `--tracker-mode`, e.g., `anime_rpc --tracker-login --tracker-mode anilist`.
+
+<sup>b</sup> For automatic episode title fetching, use `--fetch-episode-titles`.
+
+### 3. Userscripts (Web Streaming)
 
 Userscripts (read more on them [here](https://github.com/OpenUserJs/OpenUserJS.org/wiki/Userscript-beginners-HOWTO) if you've never heard of them) require a two-step installation: (1) the [core engine](https://raw.githubusercontent.com/norinorin/anime_rpc/refs/heads/main/userscripts/core.user.js), and then (2) the scraper for each website you want to use:
 
