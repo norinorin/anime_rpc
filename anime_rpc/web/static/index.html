@@ -887,6 +887,8 @@
             undoingId: null,
           },
 
+          now: Date.now(),
+
           formatProvider(provider, { short = false } = {}) {
             const entry = PROVIDERS[provider?.toLowerCase()];
             if (!entry) return provider || "";
@@ -956,7 +958,7 @@
           formatTimeAgo(timestamp) {
             const diffSec = Math.max(
               0,
-              Math.floor((Date.now() - timestamp) / 1000),
+              Math.floor((this.now - timestamp) / 1000),
             );
             if (diffSec < 60) return "just now";
             const diffMin = Math.floor(diffSec / 60);
@@ -1010,6 +1012,10 @@
             this.connectSse();
             this.bindKeyboardShortcuts();
             this.initTracker();
+
+            setInterval(() => {
+              this.now = Date.now();
+            }, 30_000);
 
             this.$watch("search.hoveredIndex", (idx) => {
               if (idx !== null) {
