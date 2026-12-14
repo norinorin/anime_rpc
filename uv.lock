@@ -217,6 +217,10 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+lint = [
+    { name = "basedpyright" },
+    { name = "ruff" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -233,9 +237,13 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "basedpyright" },
-    { name = "pytest" },
-    { name = "ruff" },
+    { name = "basedpyright", specifier = ">=1.29.0" },
+    { name = "pytest", specifier = ">=9.0.0" },
+    { name = "ruff", specifier = ">=0.11.0" },
+]
+lint = [
+    { name = "basedpyright", specifier = ">=1.29.0" },
+    { name = "ruff", specifier = ">=0.11.0" },
 ]
 
 [[package]]

@@ -84,27 +84,41 @@
 
     devShells = forAllSystems (system: let
       pkgs = nixpkgs.legacyPackages.${system};
-      animeRpcPkg = self.packages.${system}.default;
+      python = pkgs.python3;
     in {
       default = pkgs.mkShell {
-        inputsFrom = [animeRpcPkg];
-        packages = with pkgs; [
-          python3
-          python3Packages.ruff
-          python3Packages.pytest
-          basedpyright
-          uv
+        packages = [
+          python
+          pkgs.python3Packages.pytest
+          pkgs.ruff
+          pkgs.basedpyright
+          pkgs.uv
         ];
 
-        LD_LIBRARY_PATH =
-          pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux
-          (pkgs.lib.makeLibraryPath [
-            pkgs.stdenv.cc.cc.lib
-            pkgs.libmediainfo
-            pkgs.alsa-lib
-            pkgs.libpulseaudio
-            pkgs.libX11
-          ]);
+        env =
+          {
+            UV_PYTHON = "${python}/bin/python3";
+            UV_PYTHON_PREFERENCE = "only-system";
+            # use nix provided ruff and basedpyright
+            UV_NO_GROUP = "lint";
+          }
+          // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+            LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [
+              pkgs.stdenv.cc.cc.lib
+              pkgs.libmediainfo
+              pkgs.alsa-lib
+              pkgs.libpulseaudio
+              pkgs.libX11
+            ];
+          };
+
+        shellHook = ''
+          if [ -L .venv/bin/python ] && [ "$(readlink -f .venv/bin/python)" != "$(readlink -f "${python}/bin/python3")" ]; then
+            echo "Stale .venv detected (nixpkgs Python changed); recreating..."
+            rm -rf .venv
+            uv sync --frozen
+          fi
+        '';
       };
     });
   };
