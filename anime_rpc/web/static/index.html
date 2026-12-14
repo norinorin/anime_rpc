@@ -1090,6 +1090,9 @@
 
             this.sseEventSource.onmessage = (e) => {
               try {
+                const prevFiledir = this.activePollerId
+                  ? this.pollers[this.activePollerId]?.filedir
+                  : null;
                 const payload = JSON.parse(e.data);
                 this.pollers = payload;
 
@@ -1097,6 +1100,7 @@
                   this.activePollerId &&
                   !this.pollers[this.activePollerId]?.active
                 ) {
+                  this.activePollerId = null;
                   this.clearConfigForm();
                 }
 
@@ -1107,6 +1111,10 @@
                   if (activeEntry) {
                     this.selectPoller(activeEntry[0]);
                   }
+                } else if (
+                  prevFiledir !== this.pollers[this.activePollerId]?.filedir
+                ) {
+                  this.selectPoller(this.activePollerId);
                 }
               } catch (err) {
                 console.error("Failed to parse SSE payload:", err);
@@ -1115,6 +1123,7 @@
 
             this.sseEventSource.onerror = () => {
               this.sseState = "disconnected";
+              this.activePollerId = null;
               this.sseEventSource.close();
               this.scheduleReconnect();
             };
