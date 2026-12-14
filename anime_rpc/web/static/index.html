@@ -328,16 +328,31 @@
             class="flex-1 mx-4 rpc-card p-6 flex flex-col gap-4 overflow-y-auto no-scrollbar"
           >
             <div class="flex flex-col gap-2">
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-white">Poller</span>
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-col gap-1">
+                  <span class="text-sm font-medium text-white">Poller</span>
+                  <span
+                    x-show="sseState === 'connected' && sortedPollers.length === 0"
+                    class="text-[11px] text-content-subtle"
+                  >
+                    Restart
+                    <code class="font-mono text-content-muted">anime_rpc</code>
+                    with
+                    <code class="font-mono text-content-muted">--pollers</code>!
+                  </span>
+                </div>
+
                 <button
+                  type="button"
                   @click="pollerDropdownOpen = !pollerDropdownOpen"
-                  class="px-3 py-1.5 border border-content-subtle rounded-md text-xs text-content-muted hover:text-white flex items-center gap-2 transition-colors"
+                  :disabled="sortedPollers.length === 0"
+                  class="px-3 py-1.5 border border-content-subtle rounded-md text-xs text-content-muted hover:text-white disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:text-content-muted flex items-center gap-2 transition-colors"
                 >
                   <span
-                    x-text="activePoller ? activePoller.display_name : 'Select...'"
+                    x-text="activePoller ? activePoller.display_name : (sortedPollers.length ? 'Select...' : 'None')"
                   ></span>
                   <span
+                    x-show="sortedPollers.length > 0"
                     class="text-[10px]"
                     x-text="pollerDropdownOpen ? '▲' : '▼'"
                   ></span>
@@ -345,7 +360,7 @@
               </div>
 
               <div
-                x-show="pollerDropdownOpen"
+                x-show="pollerDropdownOpen && sortedPollers.length > 0"
                 x-transition
                 class="flex flex-col gap-1 mt-2 bg-surface-elevated p-2 rounded-xl border border-line"
               >
@@ -373,9 +388,7 @@
               </div>
             </div>
 
-            <div class="h-[1px] bg-line"></div>
-
-            <div class="flex flex-col gap-1">
+            <div class="flex flex-col gap-1 -mt-2 pt-4 border-t border-line">
               <label class="text-xs text-content-muted">Media title</label>
               <input
                 type="text"
@@ -1177,6 +1190,7 @@
             this.sseEventSource.onerror = () => {
               this.sseState = "disconnected";
               this.activePollerId = null;
+              this.pollers = {};
               this.sseEventSource.close();
               this.scheduleReconnect();
             };
