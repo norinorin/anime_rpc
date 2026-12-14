@@ -901,6 +901,7 @@
             mode: null,
             history: [],
             rewatching: null,
+            trackerEs: null,
             error: "",
             historyOpen: true,
             undoingId: null,
@@ -933,12 +934,19 @@
               this.tracker.enabled = data.enabled;
               this.tracker.mode = data.mode;
               this.tracker.history = data.history || [];
+              this.tracker.rewatching = data.rewatching ?? null;
+
+              if (this.tracker.trackerEs) {
+                this.tracker.trackerEs.close();
+                this.tracker.trackerEs = null;
+              }
 
               if (this.tracker.enabled) {
                 const es = new EventSource("/tracker/events");
                 es.onmessage = (e) => {
                   Object.assign(this.tracker, JSON.parse(e.data));
                 };
+                this.tracker.trackerEs = es;
               }
             } catch (e) {
               console.error("Failed to initialize tracker status:", e);
@@ -1044,7 +1052,6 @@
           initApp() {
             this.connectSse();
             this.bindKeyboardShortcuts();
-            this.initTracker();
 
             setInterval(() => {
               this.now = Date.now();
@@ -1078,6 +1085,7 @@
             this.sseEventSource.onopen = () => {
               this.sseState = "connected";
               this.reconnectAttempt = 1;
+              this.initTracker();
             };
 
             this.sseEventSource.onmessage = (e) => {
