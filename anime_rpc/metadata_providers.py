@@ -25,7 +25,7 @@ from typing import (
 from aiohttp import ClientResponse
 from bs4 import BeautifulSoup
 
-from anime_rpc.cache import METADATA_CACHE_DIR
+from anime_rpc.cache import METADATA_CACHE_DIR, METADATA_CACHE_TTL_MS
 from anime_rpc.file_watcher import FileWatcherManager, Subscription
 
 if TYPE_CHECKING:
@@ -223,6 +223,13 @@ class _CachingMetadataProvider(BaseMetadataProvider):
         self._consumer_task: asyncio.Task[None] | None = None
         self._cache_ready_event = asyncio.Event()
 
+    @staticmethod
+    def _is_expired(metadata: Metadata) -> bool:
+        last_updated = metadata.get("last_updated")
+        if last_updated is None:
+            return True
+        return (int(time() * 1000) - last_updated) >= METADATA_CACHE_TTL_MS
+
     @abstractmethod
     async def _fetch_episodes(
         self, id_: str, url: str, episode: str, metadata: Metadata
@@ -274,14 +281,22 @@ class _CachingMetadataProvider(BaseMetadataProvider):
         # with caching, we make a distinction between None and an empty Scraped()
         # None means the file doesn't exist, and an empty Scraped() means the
         # scraping fails and we've marked the url as invalid
+        cached: Metadata | None = None
         if path.exists():
             await task  # wait until we get the intial value
-            if self._last_queried is not None:
-                return self._last_queried
+            if (cached := self._last_queried) is not None and not self._is_expired(cached):
+                return cached
 
         _LOGGER.info("[API CALL] Fetching metadata from %s", url)
         metadata = await self._fetch_metadata(id_, url)
+
+        # fetching fails, serve stale data anyway
+        if not metadata and cached and len(cached) > 2:
+            _LOGGER.warning("Failed to refresh metadata for %s, using stale cache", url)
+            return cached
+
         metadata["id"] = id_
+        metadata["last_updated"] = int(time() * 1000)
 
         # always clear event before writing so we
         # can wait for the new value to be parsed
@@ -393,7 +408,6 @@ class MALMetadataProvider(_CachingMetadataProvider, SearchProvider):
         if img := soup.select_one("div.leftside a img"):
             ret["image_url"] = str(img.attrs["data-src"])
 
-        ret["last_updated"] = int(time() * 1000)
         return ret
 
     async def _fetch_episodes(
@@ -509,7 +523,6 @@ class AniListMetadataProvider(_CachingMetadataProvider, SearchProvider):
         if mal_id := media.get("idMal"):
             ret["mal_id"] = mal_id
 
-        ret["last_updated"] = int(time() * 1000)
         return ret
 
     # bypass _CachingMetadataProvider so we don't end up scraping MAL twice
