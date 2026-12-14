@@ -59,6 +59,18 @@
       (toString cfg.settings.interval)
     ])
 
+    (
+      optionals (cfg.settings.tracker.mode != null) [
+        "--tracker-mode"
+        cfg.settings.tracker.mode
+      ]
+    )
+
+    (optionals (cfg.settings.tracker.threshold != null) [
+      "--tracker-threshold"
+      (toString cfg.settings.tracker.threshold)
+    ])
+
     (concatMap (p: ["--poller" p]) pollerArgs)
 
     cfg.settings.extraArgs
@@ -81,6 +93,19 @@ in {
 
       webserver.enable =
         mkEnableOption "webserver integration";
+
+      tracker = {
+        mode = mkOption {
+          type = types.nullOr (types.enum ["anilist" "myanimelist"]);
+          default = null;
+          description = "Anime list tracker to use (defaults to CLI default).";
+        };
+        threshold = mkOption {
+          type = types.nullOr (types.numbers.between 1 100);
+          default = null;
+          description = "Percentage of episode duration watched before bumping progress (1-100).";
+        };
+      };
 
       useOAuth2 =
         mkEnableOption "OAuth2 authentication";
