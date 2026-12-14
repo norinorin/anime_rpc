@@ -64,6 +64,13 @@ class HistoryEntry(TypedDict):
     undone: bool
 
 
+class TrackerStatus(TypedDict):
+    enabled: bool
+    mode: str | None
+    history: list[HistoryEntry]
+    rewatching: bool | None
+
+
 def _keyring_account(mode: TrackerMode) -> str:
     return f"{mode.value}_token"
 
@@ -102,7 +109,11 @@ class BaseTracker(ABC):
         self._processed: set[tuple[int, int]] = set()
         self._in_flight: set[tuple[str, int]] = set()
         self._history: list[HistoryEntry] = self._load_history()
-        self._listeners: list[asyncio.Queue[list[HistoryEntry] | None]] = []
+        self._listeners: list[asyncio.Queue[TrackerStatus | None]] = []
+
+        self._url_to_rewatching: dict[str, bool] = {}
+        self._active_url: str | None = None
+        self._active_rewatching: bool | None = None
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -179,17 +190,25 @@ class BaseTracker(ABC):
     def get_history(self) -> list[HistoryEntry]:
         return list(self._history)
 
-    def subscribe_history(self) -> asyncio.Queue[list[HistoryEntry] | None]:
-        q: asyncio.Queue[list[HistoryEntry] | None] = asyncio.Queue()
+    def get_status(self) -> TrackerStatus:
+        return TrackerStatus(
+            enabled=self.enabled,
+            mode=self.mode.value,
+            history=self.get_history(),
+            rewatching=self._active_rewatching,
+        )
+
+    def subscribe(self) -> asyncio.Queue[TrackerStatus | None]:
+        q: asyncio.Queue[TrackerStatus | None] = asyncio.Queue()
         self._listeners.append(q)
         return q
 
-    def unsubscribe_history(self, q: asyncio.Queue[list[HistoryEntry] | None]) -> None:
+    def unsubscribe(self, q: asyncio.Queue[TrackerStatus | None]) -> None:
         if q in self._listeners:
             self._listeners.remove(q)
 
-    def _broadcast_history(self) -> None:
-        snapshot = self.get_history()
+    def _broadcast(self) -> None:
+        snapshot = self.get_status()
         for q in self._listeners:
             q.put_nowait(snapshot)
 
@@ -197,7 +216,7 @@ class BaseTracker(ABC):
         self._history.insert(0, entry)
         del self._history[MAX_HISTORY_ENTRIES:]
         self._save_history()
-        self._broadcast_history()
+        self._broadcast()
 
     @staticmethod
     def _parse_episode_number(raw_episode: str) -> int | None:
@@ -208,7 +227,7 @@ class BaseTracker(ABC):
         return None
 
     async def update(self, state: State) -> None:
-        if not self.enabled or state.get("disable_tracking"):
+        if state.get("disable_tracking"):
             return
 
         if state.get("watching_state") != WatchingState.PLAYING:
@@ -265,9 +284,12 @@ class BaseTracker(ABC):
         remote_status = entry["status"]
         remote_repeat = entry["repeat"]
         total_episodes = entry["total_episodes"]
-        is_rewatching = bool(state.get("rewatching"))
+        is_rewatching = bool(state.get("rewatching")) or remote_status in (
+            ListStatus.REPEATING,
+            ListStatus.COMPLETED,
+        )
 
-        if episode <= remote_progress:
+        if episode <= remote_progress and remote_status != ListStatus.COMPLETED:
             _LOGGER.debug(
                 "%s progress for media %d is already %d (>= %d), skipping.",
                 self.mode.value,
@@ -281,9 +303,9 @@ class BaseTracker(ABC):
         next_repeat: int | None = None
         if total_episodes and episode >= total_episodes:
             next_status = ListStatus.COMPLETED
-            if remote_status == ListStatus.REPEATING or is_rewatching:
+            if is_rewatching:
                 next_repeat = remote_repeat + 1
-        elif is_rewatching or remote_status == ListStatus.REPEATING:
+        elif is_rewatching:
             next_status = ListStatus.REPEATING
         else:
             next_status = ListStatus.CURRENT
@@ -314,6 +336,10 @@ class BaseTracker(ABC):
                     undone=False,
                 )
             )
+            new_rewatching = next_status in (ListStatus.REPEATING, ListStatus.COMPLETED)
+            self._url_to_rewatching[url] = new_rewatching
+            if self._active_url == url:
+                self._set_active_rewatching(url, new_rewatching)
 
     async def undo(self, entry_id: str) -> tuple[bool, str]:
         if not self.enabled:
@@ -361,8 +387,15 @@ class BaseTracker(ABC):
             return False, f"Failed to revert progress on {self.mode.value}."
 
         target["undone"] = True
+        restored_rewatching = target["prev_status"] in (ListStatus.REPEATING, ListStatus.COMPLETED)
+        for cached_url, cached_id in self._url_to_media_id.items():
+            if cached_id == target["media_id"]:
+                self._url_to_rewatching[cached_url] = restored_rewatching
+                if self._active_url == cached_url:
+                    self._set_active_rewatching(cached_url, restored_rewatching)
+
         self._save_history()
-        self._broadcast_history()
+        self._broadcast()
         _LOGGER.info(
             "Reverted %s: %s -> Ep %d",
             self.mode.value,
@@ -370,6 +403,53 @@ class BaseTracker(ABC):
             target["prev_progress"],
         )
         return True, "Reverted"
+
+    @property
+    def active_rewatching(self) -> bool | None:
+        return self._active_rewatching
+
+    def _set_active_rewatching(self, url: str | None, value: bool | None) -> None:
+        changed = self._active_url != url or self._active_rewatching != value
+        self._active_url = url
+        self._active_rewatching = value
+        if changed:
+            self._broadcast()
+
+    async def get_rewatching(self, url: str | None, *, disabled: bool = False) -> bool | None:
+        if disabled or not url or not self.enabled:
+            self._set_active_rewatching(None, None)
+            return None
+
+        if url in self._url_to_rewatching:
+            val = self._url_to_rewatching[url]
+            self._set_active_rewatching(url, val)
+            return val
+
+        try:
+            media_id = self._url_to_media_id.get(url)
+            entry = (
+                await self._get_entry_by_id(media_id)
+                if media_id is not None
+                else await self._get_entry_by_url(url)
+            )
+            if not entry:
+                self._set_active_rewatching(url, None)
+                return None
+
+            self._url_to_media_id[url] = entry["media_id"]
+            is_rewatching = entry["status"] in (ListStatus.REPEATING, ListStatus.COMPLETED)
+
+            self._url_to_rewatching[url] = is_rewatching
+            self._set_active_rewatching(url, is_rewatching)
+            return is_rewatching
+        except Exception:
+            _LOGGER.debug(
+                "Failed to resolve rewatching state for %s; falling back to .rpc.",
+                url,
+                exc_info=True,
+            )
+            self._set_active_rewatching(url, None)
+            return None
 
     @classmethod
     def create(cls, mode: TrackerMode, session: aiohttp.ClientSession) -> BaseTracker | None:

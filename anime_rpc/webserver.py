@@ -15,7 +15,7 @@ from anime_rpc import __name__
 from anime_rpc.cli import CLI_ARGS
 from anime_rpc.config import Config, parse_rpc_config
 from anime_rpc.pollers import PollerStatus
-from anime_rpc.trackers.base_tracker import BaseTracker
+from anime_rpc.trackers.base_tracker import BaseTracker, TrackerStatus
 
 if TYPE_CHECKING:
     from collections.abc import Coroutine
@@ -129,15 +129,15 @@ async def pollers_sse_handler(request: Request) -> StreamResponse:
     return response
 
 
+def _tracker_status(tracker: BaseTracker | None) -> TrackerStatus:
+    if tracker is None:
+        return TrackerStatus(enabled=False, mode=None, history=[], rewatching=None)
+    return tracker.get_status()
+
+
 async def tracker_status_handler(request: Request) -> Response:
     tracker: BaseTracker | None = request.app.get("tracker")
-    return json_response(
-        {
-            "enabled": bool(tracker and tracker.enabled),
-            "mode": tracker.mode.value if tracker else None,
-            "history": tracker.get_history() if tracker else [],
-        }
-    )
+    return json_response(_tracker_status(tracker))
 
 
 async def tracker_sse_handler(request: Request) -> StreamResponse:
@@ -154,19 +154,18 @@ async def tracker_sse_handler(request: Request) -> StreamResponse:
 
     tracker: BaseTracker | None = request.app.get("tracker")
     if not tracker or not tracker.enabled:
-        await response.write(b"data: []\n\n")
+        await response.write(f"data: {json.dumps(_tracker_status(tracker))}\n\n".encode())
         return response
 
-    queue = tracker.subscribe_history()
+    queue = tracker.subscribe()
     try:
-        await response.write(f"data: {json.dumps(tracker.get_history())}\n\n".encode())
-        # use `is not None` so an empty history list [] does not terminate the stream
+        await response.write(f"data: {json.dumps(tracker.get_status())}\n\n".encode())
         while (data := await queue.get()) is not None:
             await response.write(f"data: {json.dumps(data)}\n\n".encode())
     except (asyncio.CancelledError, ConnectionResetError):
         pass
     finally:
-        tracker.unsubscribe_history(queue)
+        tracker.unsubscribe(queue)
 
     return response
 

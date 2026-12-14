@@ -211,6 +211,12 @@ async def consumer_loop(
 
         if tracker:
             await tracker.update(state)
+            api_rewatching = await tracker.get_rewatching(
+                state.get("url"),
+                disabled=bool(state.get("disable_tracking")),
+            )
+            if api_rewatching is not None:
+                state["rewatching"] = api_rewatching
 
         flags = timer.tick(state, flags)
 

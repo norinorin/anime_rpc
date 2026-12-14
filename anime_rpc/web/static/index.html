@@ -438,17 +438,35 @@
             </div>
 
             <div class="flex items-center justify-between py-1">
-              <span class="text-sm">Rewatching</span>
+              <div class="flex flex-col">
+                <span
+                  class="text-sm"
+                  :class="isRewatchingManaged ? 'text-content-muted' : ''"
+                  >Rewatching</span
+                >
+                <span
+                  x-show="isRewatchingManaged"
+                  class="text-[11px] text-content-subtle"
+                  x-text="'Synced from ' + formatProvider(tracker.mode)"
+                ></span>
+              </div>
+
               <button
-                @click="config.rewatching = !config.rewatching"
-                class="group rpc-toggle"
-                :class="config.rewatching ? 'bg-brand-blue' : 'bg-content-subtle'"
+                type="button"
+                @click="if (!isRewatchingManaged) config.rewatching = !config.rewatching"
+                :disabled="isRewatchingManaged"
+                class="group rpc-toggle disabled:opacity-50 disabled:cursor-not-allowed"
+                :class="effectiveRewatching ? 'bg-brand-blue' : 'bg-content-subtle'"
               >
                 <div
                   class="rpc-toggle-knob"
-                  :class="config.rewatching ? 'translate-x-4' : 'translate-x-0'"
+                  :class="effectiveRewatching ? 'translate-x-4' : 'translate-x-0'"
                 ></div>
-                <kbd class="kbd-tooltip -top-8" x-text="kbdText('Alt+R')"></kbd>
+                <kbd
+                  x-show="!isRewatchingManaged"
+                  class="kbd-tooltip -top-8"
+                  x-text="kbdText('Alt+R')"
+                ></kbd>
               </button>
             </div>
 
@@ -882,6 +900,7 @@
             enabled: false,
             mode: null,
             history: [],
+            rewatching: null,
             error: "",
             historyOpen: true,
             undoingId: null,
@@ -918,7 +937,7 @@
               if (this.tracker.enabled) {
                 const es = new EventSource("/tracker/events");
                 es.onmessage = (e) => {
-                  this.tracker.history = JSON.parse(e.data);
+                  Object.assign(this.tracker, JSON.parse(e.data));
                 };
               }
             } catch (e) {
@@ -978,6 +997,20 @@
               PLANNING: "Planning",
             };
             return labels[status] || status;
+          },
+
+          get isRewatchingManaged() {
+            return (
+              this.tracker.enabled &&
+              !this.config.disable_tracking &&
+              this.tracker.rewatching !== null
+            );
+          },
+
+          get effectiveRewatching() {
+            return this.isRewatchingManaged
+              ? Boolean(this.tracker.rewatching)
+              : Boolean(this.config.rewatching);
           },
 
           pushHistory() {
@@ -1437,7 +1470,9 @@
 
               if (e.altKey && key === "r") {
                 e.preventDefault();
-                this.config.rewatching = !this.config.rewatching;
+                if (!this.isRewatchingManaged) {
+                  this.config.rewatching = !this.config.rewatching;
+                }
                 return;
               }
 
