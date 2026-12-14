@@ -5,7 +5,6 @@ from io import TextIOWrapper
 from typing import TypedDict
 
 _LOGGER = logging.getLogger("config")
-_MISSING_LOG_MSG = "Missing %s in config file, ignoring..."
 
 
 class Config(TypedDict):
@@ -80,13 +79,3 @@ def parse_rpc_config(handle: TextIOWrapper) -> Config:
     config["episode_offset"] = _parse_int(config.get("episode_offset"), 0)
     config["application_id"] = config.get("application_id", "default")
     return config
-
-
-def validate_config(config: Config) -> set[str]:
-    ret: set[str] = set()
-
-    if not config.get("match"):
-        _LOGGER.debug(_MISSING_LOG_MSG, "match")
-        ret.add("match")
-
-    return ret

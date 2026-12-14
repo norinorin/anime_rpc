@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, TypedDict, cast
 
 from pymediainfo import MediaInfo
 
-from anime_rpc.config import validate_config
 from anime_rpc.states import State, WatchingState
 
 if TYPE_CHECKING:
@@ -111,30 +110,25 @@ class BasePoller(ABC):
         state: State = self.get_empty_state()
         self.last_raw_episode = None
 
-        if validate_config(config):
-            return state
-
         state["rewatching"] = config["rewatching"]
         state["position"] = vars_["position"]
         state["duration"] = vars_["duration"]
         state["display_name"] = self.display_name
-        maybe_ep_title = self.get_ep_title(
-            config["match"],
-            vars_["file"],
-            vars_["filedir"],
-        )
 
-        # if nothing matches, return an empty state as to clear the activity
-        if not maybe_ep_title:
-            return self.get_empty_state()
+        if (match := config.get("match")) and (
+            maybe_ep_title := self.get_ep_title(
+                match,
+                vars_["file"],
+                vars_["filedir"],
+            )
+        ):
+            raw_episode, ep_title = maybe_ep_title
+            self.last_raw_episode = raw_episode
+            state["episode"] = self._apply_episode_offset(raw_episode, config["episode_offset"])
 
-        raw_episode, ep_title = maybe_ep_title
-        self.last_raw_episode = raw_episode
-        state["episode"] = self._apply_episode_offset(raw_episode, config["episode_offset"])
-
-        # the title of the episode is optional
-        if ep_title:
-            state["episode_title"] = ep_title
+            # the title of the episode is optional
+            if ep_title:
+                state["episode_title"] = ep_title
 
         # title and image_url may be scraped later
         if title := config.get("title"):

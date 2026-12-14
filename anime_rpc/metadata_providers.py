@@ -46,6 +46,7 @@ class Metadata(TypedDict, total=False):
     episodes: dict[str, str]
     title: str
     image_url: str
+    media_format: MediaFormat
     episodes_url: str
     last_updated: int
 
@@ -180,7 +181,7 @@ class BaseMetadataProvider(HTTPMixin, ABC):
         if not (url := state.get("url")):
             return state
 
-        if not (episode := str(state.get("episode", ""))):
+        if not (episode := str(state.get("episode", ""))) or episode.lower() == "movie":
             return state
 
         if not (episodes := await self.get_episodes(url, episode)):
@@ -196,8 +197,9 @@ class BaseMetadataProvider(HTTPMixin, ABC):
         state: State,
     ) -> State:
         missing_metadata = [m for m in ("title", "image_url") if not state.get(m)]
+        needs_movie_check = not state.get("episode")
 
-        if not missing_metadata:
+        if not missing_metadata and not needs_movie_check:
             return state
 
         if not (scraped := await self.get_metadata(state.get("url", ""))):
@@ -207,6 +209,9 @@ class BaseMetadataProvider(HTTPMixin, ABC):
             if m not in scraped:
                 continue
             state[m] = scraped[m]
+
+        if needs_movie_check and scraped.get("media_format") == MediaFormat.MOVIE:
+            state["episode"] = "Movie"
 
         return state
 
@@ -408,6 +413,13 @@ class MALMetadataProvider(_CachingMetadataProvider, SearchProvider):
         if img := soup.select_one("div.leftside a img"):
             ret["image_url"] = str(img.attrs["data-src"])
 
+        for span in soup.select("div.leftside span.dark_text"):
+            if span.get_text(strip=True) == "Type:" and span.parent:
+                raw_type = span.parent.get_text(strip=True).removeprefix("Type:").strip()
+                if fmt := self.MEDIA_TYPE_MAPPING.get(raw_type):
+                    ret["media_format"] = fmt
+                break
+
         return ret
 
     async def _fetch_episodes(
@@ -499,6 +511,7 @@ class AniListMetadataProvider(_CachingMetadataProvider, SearchProvider):
           query ($id: Int) {
               Media(id: $id, type: ANIME) {
                   idMal
+                  format
                   title { romaji }
                   coverImage { extraLarge }
               }
@@ -522,6 +535,9 @@ class AniListMetadataProvider(_CachingMetadataProvider, SearchProvider):
 
         if mal_id := media.get("idMal"):
             ret["mal_id"] = mal_id
+
+        if fmt := self.MEDIA_TYPE_MAPPING.get(media.get("format")):
+            ret["media_format"] = fmt
 
         return ret
 
