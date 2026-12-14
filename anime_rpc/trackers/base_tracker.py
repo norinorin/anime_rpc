@@ -7,7 +7,7 @@ import os
 from abc import ABC, abstractmethod
 from enum import StrEnum
 from pathlib import Path
-from time import time
+from time import monotonic, time
 from typing import Any, ClassVar, TypedDict
 from uuid import uuid4
 
@@ -21,6 +21,7 @@ from anime_rpc.states import State, WatchingState
 
 _LOGGER = logging.getLogger("tracker")
 MAX_HISTORY_ENTRIES = 50
+TOKEN_REFRESH_INTERVAL = 30.0  # seconds
 
 
 class TrackerMode(StrEnum):
@@ -94,6 +95,7 @@ class BaseTracker(ABC):
         self.session = session
         self.threshold: float = CLI_ARGS.tracker_threshold / 100.0
         self._token: str | None = get_tracker_token(self.mode)
+        self._last_token_check: float = monotonic()
         self._disabled: bool = False
 
         self._url_to_media_id: dict[str, int] = {}
@@ -129,9 +131,24 @@ class BaseTracker(ABC):
     @abstractmethod
     async def _delete_entry(self, entry: MediaEntry) -> bool: ...
 
+    def refresh_token(self, *, force: bool = False) -> bool:
+        now = monotonic()
+        if not force and (now - self._last_token_check) < TOKEN_REFRESH_INTERVAL:
+            return False
+
+        self._last_token_check = now
+        token = get_tracker_token(self.mode)
+        if token and token != self._token:
+            self._token = token
+            self._disabled = False
+            _LOGGER.info("Loaded new %s token from keyring.", self.mode.value)
+        return bool(self._token) and not self._disabled
+
     @property
     def enabled(self) -> bool:
-        return bool(self._token) and not self._disabled
+        if bool(self._token) and not self._disabled:
+            return True
+        return self.refresh_token()
 
     @property
     def _history_path(self) -> Path:
@@ -199,6 +216,9 @@ class BaseTracker(ABC):
 
         url = state.get("url", "")
         if not url:
+            return
+
+        if not self.enabled:
             return
 
         position = state.get("position", 0)
