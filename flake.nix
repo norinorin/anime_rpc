@@ -120,6 +120,19 @@
           fi
         '';
       };
+
+      screenshots = pkgs.mkShell {
+        packages = [
+          (python.withPackages (ps: [ps.playwright]))
+          pkgs.playwright-driver.browsers
+          pkgs.imagemagick
+        ];
+
+        env = {
+          PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers}";
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
+        };
+      };
     });
   };
 }
