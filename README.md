@@ -145,6 +145,7 @@ Refer to [the example config](example.rpc) to get started.
 | -------- | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | mpv      | `--poller mpv-webui[:port]` | Polls mpv via [simple-mpv-webui](https://github.com/open-dynaMIX/simple-mpv-webui). Port defaults to **8080**. |
 | mpc      | `--poller mpc[:port]`       | Polls MPC via its web interface. Port defaults to **13579**.                                                   |
+| ...      | ...                         | ...                                                                                                            |
 
 ### 2. Metadata Providers
 
@@ -154,6 +155,7 @@ Setting `url` in `.rpc` to an anime's page on one of these supported platforms e
 | ----------- | :------: | :------------------: | :--------------------------------: | ---------------------------------------------------------- |
 | MyAnimeList |   Yes    |          No          |                Yes                 | -                                                          |
 | AniList     |   Yes    |         Yes          |              Partial               | Episode title fetching is delegated to MAL when available. |
+| ...         |   ...    |         ...          |                ...                 | ...                                                        |
 
 <sup>a</sup> For automatic episode tracking, use `--tracker-login` first with the corresponding `--tracker-mode`, e.g., `anime_rpc --tracker-login --tracker-mode anilist`.
 
