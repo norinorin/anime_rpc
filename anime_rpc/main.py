@@ -75,6 +75,7 @@ async def poll_player(
         if filedir != new_filedir:
             _ = subscription and file_watcher_manager.unsubscribe(subscription)
             filedir = new_filedir
+            config = None
             subscription = (
                 file_watcher_manager.subscribe(filedir / ".rpc", parser=parse_rpc_config)
                 if filedir
