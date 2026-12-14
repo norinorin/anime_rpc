@@ -560,128 +560,9 @@
           <div
             x-show="tracker.enabled"
             x-cloak
-            class="mx-4 mt-3 rpc-card px-5 py-3.5 flex flex-col gap-2.5"
-          >
-            <button
-              type="button"
-              @click="tracker.historyOpen = !tracker.historyOpen"
-              class="w-full flex items-center justify-between text-left"
-            >
-              <div class="flex items-center gap-2">
-                <span class="material-symbols-rounded text-base text-brand-blue"
-                  >history</span
-                >
-                <span class="text-sm font-medium text-white"
-                  >Tracking History</span
-                >
-                <span
-                  x-show="tracker.mode"
-                  x-text="formatProvider(tracker.mode, { short: true })"
-                  :class="providerBadgeClass(tracker.mode)"
-                  class="rpc-badge"
-                ></span>
-              </div>
-              <span
-                class="text-[10px] text-content-muted"
-                x-text="tracker.historyOpen ? '▲' : '▼'"
-              ></span>
-            </button>
-
-            <div
-              x-show="tracker.historyOpen"
-              x-transition
-              class="flex flex-col gap-2"
-            >
-              <div
-                x-show="tracker.error"
-                x-text="tracker.error"
-                class="text-xs text-status-danger bg-status-danger/10 border border-status-danger/30 rounded-xl px-3 py-1.5"
-              ></div>
-
-              <template x-if="tracker.history.length === 0">
-                <p class="text-xs text-content-subtle py-2 text-center">
-                  No episodes tracked yet
-                </p>
-              </template>
-
-              <div
-                x-show="tracker.history.length > 0"
-                class="flex flex-col gap-1.5 max-h-48 overflow-y-auto no-scrollbar"
-              >
-                <template x-for="entry in tracker.history" :key="entry.id">
-                  <div
-                    class="rpc-card-item px-3 py-2 flex items-center justify-between gap-2"
-                    :class="entry.undone ? 'opacity-50' : ''"
-                  >
-                    <div class="min-w-0 flex-1">
-                      <div class="flex items-center gap-1">
-                        <span
-                          class="text-xs font-semibold text-white truncate"
-                          :class="entry.undone ? 'line-through text-content-muted' : ''"
-                          :title="entry.title"
-                          x-text="entry.title"
-                        ></span>
-                        <button
-                          type="button"
-                          x-show="entry.url"
-                          @click="openUrl(entry.url)"
-                          class="text-content-muted hover:text-brand-blue flex-shrink-0"
-                        >
-                          <span class="material-symbols-rounded text-xs block"
-                            >open_in_new</span
-                          >
-                        </button>
-                      </div>
-
-                      <div
-                        class="flex items-center gap-1.5 text-[11px] text-content-muted mt-0.5"
-                      >
-                        <span>
-                          Ep <span x-text="entry.prev_progress"></span> →
-                          <span
-                            class="text-white font-medium"
-                            x-text="'Ep ' + entry.new_progress"
-                          ></span>
-                        </span>
-                        <span>•</span>
-                        <span
-                          :class="entry.new_status === 'COMPLETED' ? 'text-status-success' : ''"
-                          x-text="formatTrackerStatus(entry.new_status)"
-                        ></span>
-                        <span>•</span>
-                        <span x-text="formatTimeAgo(entry.timestamp)"></span>
-                      </div>
-                    </div>
-
-                    <div class="flex-shrink-0">
-                      <template x-if="canUndoTracker(entry)">
-                        <button
-                          type="button"
-                          @click="undoTracker(entry.id)"
-                          :disabled="tracker.undoingId === entry.id"
-                          class="rpc-btn-secondary flex items-center gap-1"
-                        >
-                          <span class="material-symbols-rounded text-xs"
-                            >undo</span
-                          >
-                          <span
-                            x-text="tracker.undoingId === entry.id ? '...' : 'Undo'"
-                          ></span>
-                        </button>
-                      </template>
-
-                      <template x-if="!canUndoTracker(entry)">
-                        <span
-                          class="text-[11px] text-content-subtle px-1.5"
-                          x-text="entry.undone ? 'Undone' : 'Superseded'"
-                        ></span>
-                      </template>
-                    </div>
-                  </div>
-                </template>
-              </div>
-            </div>
-          </div>
+            x-init="$el.appendChild($refs.trackingHistoryTpl.content.cloneNode(true))"
+            class="md:hidden mx-4 mt-3 rpc-card px-5 py-3.5 flex flex-col gap-2.5"
+          ></div>
 
           <div class="p-4 px-6">
             <button
@@ -705,7 +586,7 @@
           x-show="view === 'search'"
           class="flex-1 md:!flex flex flex-col pt-8 md:pt-6 pb-5 px-0 h-full overflow-hidden min-w-0"
         >
-          <div class="px-6 flex items-center justify-between mb-4">
+          <div class="px-6 flex items-center justify-between mb-4 flex-none">
             <div class="flex items-center gap-2">
               <button
                 x-show="!isDesktop"
@@ -745,7 +626,7 @@
             </div>
           </div>
 
-          <div class="px-6 mb-4">
+          <div class="px-6 mb-4 flex-none">
             <div
               class="flex items-center bg-surface-card rounded-xl px-3 py-1.5 border border-transparent focus-within:border-brand-blue"
             >
@@ -775,15 +656,16 @@
 
           <div
             id="search_scroll"
-            class="flex-1 mx-4 rpc-card p-3 overflow-y-auto no-scrollbar"
+            class="flex-1 min-h-0 mx-4 rpc-card p-3 overflow-y-auto no-scrollbar"
           >
             <template x-if="search.results.length === 0">
               <div
-                class="flex-1 flex items-center justify-center h-40 text-sm text-content-subtle"
+                class="h-full min-h-[140px] flex flex-col items-center justify-center gap-1.5 text-sm text-content-subtle"
               >
-                <span
-                  x-text="sseState === 'connected' ? 'No results on ' + formatProvider(search.provider) : 'Daemon is offline'"
-                ></span>
+                <span class="material-symbols-rounded text-2xl opacity-40"
+                  >manage_search</span
+                >
+                <span x-text="searchEmptyMessage"></span>
               </div>
             </template>
 
@@ -813,7 +695,7 @@
                         x-html="marqueeHtml(res.title, { classNames: 'text-sm font-bold leading-snug' })"
                       ></div>
                       <span
-                        class="text-sm font-bold flex-shrink-0"
+                        class="text-sm font-bold flex-shrink-0 tabular-nums"
                         :class="search.hoveredIndex === index ? 'text-white' : 'text-status-success'"
                         :style="search.hoveredIndex === index ? '' : { color: getScoreColor(res.score) }"
                         x-text="res.score ? (res.score / 10).toFixed(2) + ' ★' : 'N/A'"
@@ -851,9 +733,168 @@
               </template>
             </div>
           </div>
+
+          <div
+            x-show="tracker.enabled"
+            x-cloak
+            x-init="$el.appendChild($refs.trackingHistoryTpl.content.cloneNode(true))"
+            class="hidden md:flex flex-none mx-4 mt-4 rpc-card px-5 py-4 flex-col gap-3"
+          ></div>
         </div>
       </div>
     </div>
+
+    <template x-ref="trackingHistoryTpl">
+      <button
+        type="button"
+        @click="tracker.historyOpen = !tracker.historyOpen"
+        class="w-full flex items-center justify-between text-left"
+      >
+        <div class="flex items-center gap-2 md:gap-2.5">
+          <span
+            class="material-symbols-rounded text-base md:text-lg text-brand-blue"
+            >history</span
+          >
+          <span class="text-sm font-medium md:font-semibold text-white"
+            >Tracking History</span
+          >
+          <span
+            x-show="tracker.mode"
+            x-text="formatProvider(tracker.mode, { short: true })"
+            :class="providerBadgeClass(tracker.mode)"
+            class="rpc-badge"
+          ></span>
+          <span
+            x-show="tracker.history.length > 0"
+            x-text="tracker.history.length + ' recent'"
+            class="hidden md:inline text-xs text-content-subtle"
+          ></span>
+        </div>
+        <span
+          class="text-[10px] text-content-muted hover:text-white transition-colors"
+          x-text="tracker.historyOpen ? '▲' : '▼'"
+        ></span>
+      </button>
+
+      <div
+        x-show="tracker.historyOpen"
+        x-transition
+        class="flex flex-col gap-2"
+      >
+        <div
+          x-show="tracker.error"
+          x-text="tracker.error"
+          class="text-xs text-status-danger bg-status-danger/10 border border-status-danger/30 rounded-xl px-3 py-1.5"
+        ></div>
+
+        <template x-if="tracker.history.length === 0">
+          <p class="text-xs text-content-subtle py-2 md:py-4 text-center">
+            No episodes tracked yet
+          </p>
+        </template>
+
+        <div
+          x-show="tracker.history.length > 0"
+          class="flex flex-col gap-1.5 max-h-40 md:max-h-52 overflow-y-auto no-scrollbar"
+        >
+          <template x-for="entry in tracker.history" :key="entry.id">
+            <div
+              class="rpc-card-item px-3 py-2 md:px-3.5 md:py-2.5 flex items-center justify-between gap-2 md:gap-4 hover:border-line transition-colors"
+              :class="entry.undone ? 'opacity-50' : ''"
+            >
+              <div
+                class="min-w-0 flex-1 flex flex-col md:flex-row md:items-center gap-0.5 md:gap-1.5"
+              >
+                <div class="min-w-0 flex items-center gap-1 md:gap-1.5">
+                  <span
+                    class="text-xs font-semibold text-white truncate"
+                    :class="entry.undone ? 'line-through text-content-muted' : ''"
+                    :title="entry.title"
+                    x-text="entry.title"
+                  ></span>
+                  <button
+                    type="button"
+                    x-show="entry.url"
+                    @click="openUrl(entry.url)"
+                    class="text-content-muted hover:text-brand-blue flex-shrink-0"
+                  >
+                    <span
+                      class="material-symbols-rounded text-xs md:text-sm block"
+                      >open_in_new</span
+                    >
+                  </button>
+                </div>
+
+                <div
+                  class="flex md:hidden items-center gap-1.5 text-[11px] text-content-muted tabular-nums"
+                >
+                  <span>
+                    Ep <span x-text="entry.prev_progress"></span> →
+                    <span
+                      class="text-white font-medium"
+                      x-text="'Ep ' + entry.new_progress"
+                    ></span>
+                  </span>
+                  <span>•</span>
+                  <span
+                    :class="entry.new_status === 'COMPLETED' ? 'text-status-success' : ''"
+                    x-text="formatTrackerStatus(entry.new_status)"
+                  ></span>
+                  <span>•</span>
+                  <span x-text="formatTimeAgo(entry.timestamp)"></span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-3 flex-shrink-0 text-xs">
+                <span
+                  class="hidden md:inline tabular-nums text-content-muted whitespace-nowrap"
+                >
+                  Ep <span x-text="entry.prev_progress"></span> →
+                  <span
+                    class="text-white font-semibold"
+                    x-text="'Ep ' + entry.new_progress"
+                  ></span>
+                </span>
+
+                <span
+                  class="hidden md:inline text-[11px] font-medium px-2 py-0.5 rounded-md border whitespace-nowrap"
+                  :class="trackerStatusBadgeClass(entry.new_status)"
+                  x-text="formatTrackerStatus(entry.new_status)"
+                ></span>
+
+                <span
+                  class="hidden md:inline text-[11px] text-content-muted tabular-nums w-14 text-right whitespace-nowrap"
+                  x-text="formatTimeAgo(entry.timestamp)"
+                ></span>
+
+                <div class="md:w-20 flex justify-end">
+                  <template x-if="canUndoTracker(entry)">
+                    <button
+                      type="button"
+                      @click="undoTracker(entry.id)"
+                      :disabled="tracker.undoingId === entry.id"
+                      class="rpc-btn-secondary flex items-center gap-1"
+                    >
+                      <span class="material-symbols-rounded text-xs">undo</span>
+                      <span
+                        x-text="tracker.undoingId === entry.id ? '...' : 'Undo'"
+                      ></span>
+                    </button>
+                  </template>
+
+                  <template x-if="!canUndoTracker(entry)">
+                    <span
+                      class="text-[11px] text-content-subtle px-1.5 whitespace-nowrap"
+                      x-text="entry.undone ? 'Undone' : 'Superseded'"
+                    ></span>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </template>
 
     <script>
       const PROVIDERS = {
@@ -894,6 +935,7 @@
             provider: "myanimelist", // 'myanimelist' | 'anilist'
             results: [],
             hoveredIndex: null,
+            hasSearched: false,
           },
 
           tracker: {
@@ -1005,6 +1047,17 @@
               PLANNING: "Planning",
             };
             return labels[status] || status;
+          },
+
+          trackerStatusBadgeClass(status) {
+            switch (status) {
+              case "COMPLETED":
+                return "text-status-success bg-status-success/10 border-status-success/30";
+              case "REPEATING":
+                return "text-brand-blue bg-brand-blue/10 border-brand-blue/30";
+              default:
+                return "text-content-muted bg-surface-elevated border-line";
+            }
           },
 
           get isRewatchingManaged() {
@@ -1307,10 +1360,19 @@
               if (res.ok) {
                 this.search.results = await res.json();
                 this.search.hoveredIndex = null;
+                this.search.hasSearched = true;
               }
             } catch (e) {
               console.error("Search failed:", e);
             }
+          },
+
+          get searchEmptyMessage() {
+            if (this.sseState !== "connected") return "Daemon is offline";
+            const provider = this.formatProvider(this.search.provider);
+            return this.search.hasSearched
+              ? `No results found on ${provider}`
+              : `Search ${provider} to auto-fill metadata`;
           },
 
           formatStatus(status) {
