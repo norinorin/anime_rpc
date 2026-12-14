@@ -109,7 +109,7 @@
         }
 
         .rpc-badge {
-          @apply text-[10px] tracking-wider px-1.5 py-0.5 rounded border border-line text-content-muted;
+          @apply inline-block text-[10px] leading-none tracking-wider px-1.5 py-0.5 rounded border border-line text-content-muted;
         }
 
         .rpc-stepper-btn {
@@ -762,12 +762,12 @@
             x-show="tracker.mode"
             x-text="formatProvider(tracker.mode, { short: true })"
             :class="providerBadgeClass(tracker.mode)"
-            class="rpc-badge"
+            class="rpc-badge translate-y-px"
           ></span>
           <span
             x-show="tracker.history.length > 0"
             x-text="tracker.history.length + ' recent'"
-            class="hidden md:inline text-xs text-content-subtle"
+            class="hidden md:inline text-xs text-content-subtle translate-y-px"
           ></span>
         </div>
         <span
