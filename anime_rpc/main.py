@@ -33,6 +33,7 @@ from anime_rpc.webserver import PORT, get_app, start_app
 
 # fetch vars every 1 second
 POLLING_INTERVAL = 1.0
+REQUEST_TIMEOUT = 10.0
 
 _LOGGER = logging.getLogger("main")
 
@@ -235,7 +236,7 @@ async def async_main() -> None:
     discord = Discord()
     queue: asyncio.Queue[State] = asyncio.Queue()
     event = asyncio.Event()
-    session = aiohttp.ClientSession()
+    session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT))
     file_watcher_manager = FileWatcherManager(loop=asyncio.get_running_loop())
     tracker = BaseTracker.create(CLI_ARGS.tracker_mode, session)
 
