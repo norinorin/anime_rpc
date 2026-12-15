@@ -4,13 +4,15 @@ import getpass
 import logging
 import os
 from http import HTTPStatus
-from typing import Any, ClassVar
+from time import time
+from typing import Any, ClassVar, TypedDict
 
 import aiohttp
 
 from anime_rpc.metadata_providers import AniListMetadataProvider, MALMetadataProvider
 from anime_rpc.trackers.base_tracker import (
     BaseTracker,
+    HistoryEntry,
     ListStatus,
     MediaEntry,
     TrackerMode,
@@ -21,9 +23,23 @@ _LOGGER = logging.getLogger("tracker.anilist")
 DEFAULT_ANILIST_CLIENT_ID = 60004
 
 
+class ActivityPage(TypedDict):
+    activities: list[ListActivity]
+
+
+class ListActivity(TypedDict):
+    id: int
+    progress: str | None
+    createdAt: int
+
+
 class AniListTracker(BaseTracker):
     mode: ClassVar[TrackerMode] = TrackerMode.ANILIST
     API_URL = AniListMetadataProvider.API_URL
+
+    def __init__(self, session: aiohttp.ClientSession) -> None:
+        super().__init__(session)
+        self._viewer: tuple[str, int] | None = None
 
     @classmethod
     def _oauth_url(cls) -> str:
@@ -179,3 +195,100 @@ class AniListTracker(BaseTracker):
         """
         data = await self._graphql(query, {"id": entry["entry_id"]})
         return bool(data and data.get("DeleteMediaListEntry", {}).get("deleted")) if data else False
+
+    async def _get_viewer_id(self) -> int | None:
+        if not self._token:
+            return None
+        if self._viewer is not None and self._viewer[0] == self._token:
+            return self._viewer[1]
+
+        query = "query { Viewer { id } }"
+        data = await self._graphql(query, {})
+        viewer = (data or {}).get("Viewer")
+        if viewer and "id" in viewer:
+            viewer_id = int(viewer["id"])
+            self._viewer = (self._token, viewer_id)
+            return viewer_id
+        return None
+
+    async def _cleanup_activities(self, target: HistoryEntry) -> None:
+        try:
+            user_id = await self._get_viewer_id()
+            if user_id is None:
+                return
+
+            query = """
+            query ($userId: Int!, $mediaId: Int!) {
+                Page(perPage: 5) {
+                    activities(userId: $userId, mediaId: $mediaId, type: ANIME_LIST, sort: ID_DESC) {
+                        ... on ListActivity {
+                            id
+                            progress
+                            createdAt
+                        }
+                    }
+                }
+            }
+            """
+            data: dict[str, ActivityPage] | None = await self._graphql(
+                query,
+                {"userId": user_id, "mediaId": target["media_id"]},
+            )
+            activities = ((data or {}).get("Page") or {}).get("activities") or []
+
+            now_sec = int(time())
+            sync_sec = target["timestamp"] // 1000
+            prev_ep = str(target["prev_progress"])
+            new_ep = str(target["new_progress"])
+
+            deleted_rollback = False
+            deleted_forward = False
+            delete_query = """
+            mutation ($id: Int!) {
+                DeleteActivity(id: $id) {
+                    deleted
+                }
+            }
+            """
+
+            for act in activities:
+                act_id = act.get("id")
+                created_at = act.get("createdAt")
+                progress = act.get("progress")
+                if not act_id or not created_at:
+                    continue
+
+                if (
+                    not deleted_rollback
+                    and abs(now_sec - created_at) <= 15
+                    and progress in (prev_ep, None)
+                ):
+                    await self._graphql(delete_query, {"id": act_id})
+                    deleted_rollback = True
+                    continue
+
+                if not deleted_forward and abs(sync_sec - created_at) <= 30:
+                    # progress has been merged, ignore
+                    if progress is not None and "-" in progress:
+                        continue
+
+                    if progress != new_ep and not (
+                        progress is None and target["new_status"] == ListStatus.COMPLETED
+                    ):
+                        continue
+
+                    await self._graphql(delete_query, {"id": act_id})
+                    deleted_forward = True
+        except Exception:
+            _LOGGER.debug(
+                "Failed to clean up AniList activity feed for media %d.",
+                target["media_id"],
+                exc_info=True,
+            )
+
+    async def undo(self, entry_id: str) -> tuple[bool, str]:
+        target = next((h for h in self._history if h["id"] == entry_id), None)
+        ok, message = await super().undo(entry_id)
+        if ok and target is not None:
+            await self._cleanup_activities(target)
+        return ok, message
