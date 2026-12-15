@@ -5,6 +5,7 @@ import json
 import logging
 import os
 from abc import ABC, abstractmethod
+from contextlib import suppress
 from enum import StrEnum
 from pathlib import Path
 from time import monotonic, time
@@ -252,7 +253,7 @@ class BaseTracker(ABC):
         )
 
     def subscribe(self) -> asyncio.Queue[TrackerStatus | None]:
-        q: asyncio.Queue[TrackerStatus | None] = asyncio.Queue()
+        q: asyncio.Queue[TrackerStatus | None] = asyncio.Queue(maxsize=1)
         self._listeners.append(q)
         return q
 
@@ -263,6 +264,9 @@ class BaseTracker(ABC):
     def _broadcast(self) -> None:
         snapshot = self.get_status()
         for q in self._listeners:
+            if q.full():
+                with suppress(asyncio.QueueEmpty):
+                    q.get_nowait()
             q.put_nowait(snapshot)
 
     def _record_history(self, entry: HistoryEntry) -> None:
@@ -551,4 +555,7 @@ class BaseTracker(ABC):
         if self._refresh_task is not None:
             self._refresh_task.cancel()
         for q in self._listeners:
+            if q.full():
+                with suppress(asyncio.QueueEmpty):
+                    q.get_nowait()
             q.put_nowait(None)
