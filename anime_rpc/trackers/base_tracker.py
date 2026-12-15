@@ -132,6 +132,7 @@ class BaseTracker(ABC):
         self._failed_lookup_until: dict[str, float] = {}
         self._processed: set[tuple[int, int]] = set()
         self._in_flight: set[tuple[str, int]] = set()
+        self._undoing: set[str] = set()
         self._history: list[HistoryEntry] = self._load_history()
         self._listeners: list[asyncio.Queue[TrackerStatus | None]] = []
 
@@ -404,69 +405,81 @@ class BaseTracker(ABC):
         if not self.enabled:
             return False, "Tracker is not enabled."
 
-        target = next((h for h in self._history if h["id"] == entry_id), None)
-        if not target:
-            return False, "History entry not found."
-        if target["undone"]:
-            return False, "Entry has already been undone."
+        if entry_id in self._undoing:
+            return False, "Undo is already in progress."
 
-        latest_for_media = next(
-            (h for h in self._history if h["media_id"] == target["media_id"] and not h["undone"]),
-            None,
-        )
-        if latest_for_media and latest_for_media["id"] != target["id"]:
-            return (
-                False,
-                f"Cannot undo Ep {target['new_progress']}: newer update "
-                f"(Ep {latest_for_media['new_progress']}) exists.",
+        self._undoing.add(entry_id)
+
+        try:
+            target = next((h for h in self._history if h["id"] == entry_id), None)
+            if not target:
+                return False, "History entry not found."
+            if target["undone"]:
+                return False, "Entry has already been undone."
+
+            latest_for_media = next(
+                (
+                    h
+                    for h in self._history
+                    if h["media_id"] == target["media_id"] and not h["undone"]
+                ),
+                None,
             )
+            if latest_for_media and latest_for_media["id"] != target["id"]:
+                return (
+                    False,
+                    f"Cannot undo Ep {target['new_progress']}: newer update "
+                    f"(Ep {latest_for_media['new_progress']}) exists.",
+                )
 
-        remote = await self._get_entry_by_id(target["media_id"])
-        if not remote or not remote["in_list"]:
-            return False, "Entry no longer exists on tracker."
+            remote = await self._get_entry_by_id(target["media_id"])
+            if not remote or not remote["in_list"]:
+                return False, "Entry no longer exists on tracker."
 
-        if remote["progress"] != target["new_progress"]:
-            return (
-                False,
-                f"Remote progress is now Ep {remote['progress']} "
-                f"(expected Ep {target['new_progress']}).",
+            if remote["progress"] != target["new_progress"]:
+                return (
+                    False,
+                    f"Remote progress is now Ep {remote['progress']} "
+                    f"(expected Ep {target['new_progress']}).",
+                )
+
+            if not target["was_in_list"]:
+                ok = await self._delete_entry(remote)
+            else:
+                ok = await self._update_entry(
+                    target["media_id"],
+                    target["prev_progress"],
+                    ListStatus(target["prev_status"])
+                    if target["prev_status"] is not None
+                    else ListStatus.CURRENT,
+                    target["prev_repeat"],
+                )
+
+            if not ok:
+                return False, f"Failed to revert progress on {self.mode.value}."
+
+            target["undone"] = True
+            if undo_key := self._canonical_key(target["url"]):
+                self._key_to_media_id[undo_key] = target["media_id"]
+                self._failed_lookup_until.pop(undo_key, None)
+
+            restored_rewatching: bool | None = (
+                target["prev_status"] in (ListStatus.REPEATING, ListStatus.COMPLETED)
+                if target["was_in_list"] and target["prev_status"] is not None
+                else None
             )
-
-        if not target["was_in_list"]:
-            ok = await self._delete_entry(remote)
-        else:
-            ok = await self._update_entry(
-                target["media_id"],
+            self._set_media_rewatching(target["media_id"], restored_rewatching)
+            self._save_history()
+            self._broadcast()
+            _LOGGER.info(
+                "Reverted %s: %s -> Ep %d",
+                self.mode.value,
+                target["title"],
                 target["prev_progress"],
-                ListStatus(target["prev_status"])
-                if target["prev_status"] is not None
-                else ListStatus.CURRENT,
-                target["prev_repeat"],
             )
-
-        if not ok:
-            return False, f"Failed to revert progress on {self.mode.value}."
-
-        target["undone"] = True
-        if undo_key := self._canonical_key(target["url"]):
-            self._key_to_media_id[undo_key] = target["media_id"]
-            self._failed_lookup_until.pop(undo_key, None)
-
-        restored_rewatching: bool | None = (
-            target["prev_status"] in (ListStatus.REPEATING, ListStatus.COMPLETED)
-            if target["was_in_list"] and target["prev_status"] is not None
-            else None
-        )
-        self._set_media_rewatching(target["media_id"], restored_rewatching)
-        self._save_history()
-        self._broadcast()
-        _LOGGER.info(
-            "Reverted %s: %s -> Ep %d",
-            self.mode.value,
-            target["title"],
-            target["prev_progress"],
-        )
-        return True, "Reverted"
+            return True, "Reverted"
+        finally:
+            self._undoing.discard(entry_id)
 
     @property
     def active_rewatching(self) -> bool | None:
