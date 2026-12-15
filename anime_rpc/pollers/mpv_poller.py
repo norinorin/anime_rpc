@@ -112,15 +112,21 @@ class MPVIPCPoller(BasePoller):
     if os.name == "nt":
 
         @staticmethod
-        async def _send_command(command: bytes) -> bytes:
+        def _send_command_sync(command: bytes) -> bytes:
             # The following code is untested
             try:
-                # FIXME: write in a another thread
                 with open(MPVIPCPoller.ipc_path, "w+b", buffering=0) as pipe:
                     pipe.write(command)
-                    return pipe.readline()
-            except FileNotFoundError:
+                    while line := pipe.readline():
+                        if b'"error"' in line:
+                            return line
+                    return b"{}"
+            except OSError:
                 return b"{}"
+
+        @staticmethod
+        async def _send_command(command: bytes) -> bytes:
+            return await asyncio.to_thread(MPVIPCPoller._send_command_sync, command)
 
     else:
 

@@ -17,6 +17,7 @@ from keyring.errors import PasswordDeleteError
 
 from anime_rpc import __name__ as SERVICE_NAME
 from anime_rpc.cache import TRACKER_CACHE_DIR
+from anime_rpc.io import background_write_text, write_text
 from anime_rpc.states import State, WatchingState
 
 _LOGGER = logging.getLogger("tracker")
@@ -100,8 +101,9 @@ def _token_stamp_path(mode: TrackerMode) -> Path:
 
 
 def _touch_token_stamp(mode: TrackerMode) -> None:
-    TRACKER_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    _token_stamp_path(mode).write_text(str(time()), encoding="utf-8")
+    # blocking; only used on --tracker-login and --tracker-logout
+    # with no asyncio event loop
+    write_text(_token_stamp_path(mode), str(time()))
 
 
 def _read_stamp_mtime(mode: TrackerMode) -> float | None:
@@ -233,9 +235,9 @@ class BaseTracker(ABC):
 
     def _save_history(self) -> None:
         self._history_path.parent.mkdir(parents=True, exist_ok=True)
-        self._history_path.write_text(
+        background_write_text(
+            self._history_path,
             json.dumps(self._history[:MAX_HISTORY_ENTRIES], indent=2),
-            encoding="utf-8",
         )
 
     def get_history(self) -> list[HistoryEntry]:

@@ -27,6 +27,7 @@ from bs4 import BeautifulSoup
 
 from anime_rpc.cache import METADATA_CACHE_DIR, METADATA_CACHE_TTL_MS
 from anime_rpc.file_watcher import FileWatcherManager, Subscription
+from anime_rpc.io import awrite_text
 
 if TYPE_CHECKING:
     import aiohttp
@@ -308,14 +309,7 @@ class _CachingMetadataProvider(BaseMetadataProvider):
         # and passed to the consumer, otherwise
         # we may end up scraping twice
         self._cache_ready_event.clear()
-        # FIXME: write in a dedicated thread
-        with path.open("w", encoding="utf-8") as f:
-            _LOGGER.info(
-                "Dumping metadata:\n%s to %s",
-                pprint.pformat(metadata, indent=4),
-                path,
-            )
-            json.dump(metadata, f)
+        await awrite_text(path, json.dumps(metadata))
         await self.wait_for_cache_ready()
         return metadata
 
@@ -357,14 +351,12 @@ class _CachingMetadataProvider(BaseMetadataProvider):
         assert "id" in metadata
         path = self.get_cache_path(metadata["id"])
         self._cache_ready_event.clear()
-        # FIXME: write in a dedicated thread
-        with path.open("w", encoding="utf-8") as f:
-            _LOGGER.info(
-                "Dumping episodes:\n%s to %s",
-                pprint.pformat(episodes, indent=4, sort_dicts=False),
-                path,
-            )
-            json.dump(metadata, f)
+        _LOGGER.info(
+            "Dumping episodes:\n%s to %s",
+            pprint.pformat(episodes, indent=4, sort_dicts=False),
+            path,
+        )
+        await awrite_text(path, json.dumps(metadata))
         await self.wait_for_cache_ready()
         return episodes
 

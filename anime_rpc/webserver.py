@@ -14,6 +14,7 @@ from aiohttp.web_response import json_response
 from anime_rpc import __name__
 from anime_rpc.cli import CLI_ARGS
 from anime_rpc.config import Config, parse_rpc_config
+from anime_rpc.io import awrite_text
 from anime_rpc.pollers import PollerStatus
 from anime_rpc.trackers.base_tracker import BaseTracker, TrackerStatus
 
@@ -258,7 +259,7 @@ async def handle_post_rpc(request: Request) -> Response:
             if key not in present_keys and val:
                 new_lines.append(f"{key}={val}")
 
-        rpc_path.write_text("\n".join(new_lines), encoding="utf-8")
+        await awrite_text(rpc_path, "\n".join(new_lines))
         return json_response({"status": "ok"}, status=200)
     except Exception:
         _LOGGER.exception("Failed to update RPC keys")

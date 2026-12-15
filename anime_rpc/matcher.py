@@ -8,6 +8,8 @@ from os.path import commonprefix
 from pathlib import Path
 from typing import TypeAlias, TypedDict
 
+from anime_rpc.io import WriteMode, background_write_text
+
 _LOGGER = logging.getLogger("automatic_matcher")
 
 EP = "%ep%"
@@ -228,8 +230,9 @@ def generate_regex_pattern(filedir: Path) -> str | None:
     _LOGGER.debug("Generated pattern: %s", pattern)
     _LOGGER.info("Appending generated pattern to .rpc...")
 
-    # FIXME: write in a dedicated thread
-    with (filedir / ".rpc").open("a") as f:
-        f.write(f"\n# Automatically generated pattern\nmatch={pattern}\n")
-
+    background_write_text(
+        filedir / ".rpc",
+        f"\n# Automatically generated pattern\nmatch={pattern}\n",
+        mode=WriteMode.APPEND,
+    )
     return pattern

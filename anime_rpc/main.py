@@ -16,6 +16,7 @@ from anime_rpc.asyncio_helper import Bail, wait
 from anime_rpc.cli import CLI_ARGS, print_cli_args
 from anime_rpc.config import Config, parse_rpc_config
 from anime_rpc.file_watcher import FileWatcherManager, Subscription
+from anime_rpc.io import flush_writes
 from anime_rpc.matcher import generate_regex_pattern
 from anime_rpc.metadata_providers import (
     AniListMetadataProvider,
@@ -321,6 +322,7 @@ async def async_main() -> None:
         await session.close()
         file_watcher_manager.stop()
         discord.stop()
+        await flush_writes()
 
 
 def _sigint_callback(event: asyncio.Event) -> None:
