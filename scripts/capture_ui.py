@@ -78,7 +78,7 @@ def build_mocks():
         "rewatching": False,
         "history": [
             {
-                "id": "evt-3",
+                "id": "evt-4",
                 "media_id": 182255,
                 "title": "葬送のフリーレン 第2期",
                 "url": "https://anilist.co/anime/182255",
@@ -89,7 +89,7 @@ def build_mocks():
                 "undone": False,
             },
             {
-                "id": "evt-2",
+                "id": "evt-3",
                 "media_id": 182255,
                 "title": "葬送のフリーレン 第2期",
                 "url": "https://anilist.co/anime/182255",
@@ -97,6 +97,17 @@ def build_mocks():
                 "new_progress": 2,
                 "new_status": "CURRENT",
                 "timestamp": NOW_MS - 26 * 60 * 1000,
+                "undone": False,
+            },
+            {
+                "id": "evt-2",
+                "media_id": 182255,
+                "title": "葬送のフリーレン 第2期",
+                "url": "https://anilist.co/anime/182255",
+                "prev_progress": 0,
+                "new_progress": 1,
+                "new_status": "CURRENT",
+                "timestamp": NOW_MS - 50 * 60 * 1000,
                 "undone": False,
             },
             {
