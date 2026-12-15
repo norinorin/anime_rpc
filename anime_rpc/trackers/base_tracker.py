@@ -21,7 +21,6 @@ from anime_rpc.states import State, WatchingState
 
 _LOGGER = logging.getLogger("tracker")
 MAX_HISTORY_ENTRIES = 50
-TOKEN_REFRESH_INTERVAL = 30.0  # seconds
 NEGATIVE_LOOKUP_TTL = 120.0  # seconds
 REWATCHING_CACHE_TTL = 60.0  # seconds
 
@@ -79,19 +78,37 @@ def _keyring_account(mode: TrackerMode) -> str:
 
 def save_tracker_token(mode: TrackerMode, token: str) -> None:
     keyring.set_password(SERVICE_NAME, _keyring_account(mode), token.strip())
+    _touch_token_stamp(mode)
 
 
 def get_tracker_token(mode: TrackerMode) -> str | None:
     env_var = f"{mode.value.upper()}_TOKEN"
-    return keyring.get_password(SERVICE_NAME, _keyring_account(mode)) or os.getenv(env_var)
+    return os.getenv(env_var) or keyring.get_password(SERVICE_NAME, _keyring_account(mode))
 
 
 def delete_tracker_token(mode: TrackerMode) -> bool:
     try:
         keyring.delete_password(SERVICE_NAME, _keyring_account(mode))
+        _touch_token_stamp(mode)
         return True
     except PasswordDeleteError:
         return False
+
+
+def _token_stamp_path(mode: TrackerMode) -> Path:
+    return TRACKER_CACHE_DIR / f"{mode.value}.stamp"
+
+
+def _touch_token_stamp(mode: TrackerMode) -> None:
+    TRACKER_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    _token_stamp_path(mode).write_text(str(time()), encoding="utf-8")
+
+
+def _read_stamp_mtime(mode: TrackerMode) -> float | None:
+    try:
+        return _token_stamp_path(mode).stat().st_mtime
+    except OSError:
+        return None
 
 
 class BaseTracker(ABC):
@@ -104,8 +121,9 @@ class BaseTracker(ABC):
         self.session = session
         self.threshold: float = CLI_ARGS.tracker_threshold / 100.0
         self._token: str | None = get_tracker_token(self.mode)
-        self._last_token_check: float = monotonic()
+        self._last_stamp_mtime: float | None = _read_stamp_mtime(self.mode)
         self._disabled: bool = False
+        self._refresh_task: asyncio.Task[None] | None = None
 
         self._key_to_media_id: dict[str, int] = {}
         self._failed_lookup_until: dict[str, float] = {}
@@ -157,24 +175,42 @@ class BaseTracker(ABC):
         self._failed_lookup_until.pop(key, None)
         return False
 
-    def refresh_token(self, *, force: bool = False) -> bool:
-        now = monotonic()
-        if not force and (now - self._last_token_check) < TOKEN_REFRESH_INTERVAL:
-            return False
+    async def _refresh_token_async(self, target_mtime: float | None) -> None:
+        try:
+            token = await asyncio.to_thread(get_tracker_token, self.mode)
+        except Exception:
+            _LOGGER.debug("Failed to read %s token from keyring.", self.mode.value, exc_info=True)
+            return
+        finally:
+            self._refresh_task = None
 
-        self._last_token_check = now
-        token = get_tracker_token(self.mode)
-        if token and token != self._token:
+        self._last_stamp_mtime = target_mtime
+        if token != self._token:
             self._token = token
             self._disabled = False
-            _LOGGER.info("Loaded new %s token from keyring.", self.mode.value)
-        return bool(self._token) and not self._disabled
+            if token:
+                _LOGGER.info("Loaded new %s token.", self.mode.value)
+            else:
+                _LOGGER.info("Removed %s token; automatic tracking disabled.", self.mode.value)
+            self._broadcast()
+
+    def _maybe_schedule_token_refresh(self) -> None:
+        current_mtime = _read_stamp_mtime(self.mode)
+        if current_mtime == self._last_stamp_mtime or self._refresh_task is not None:
+            return
+
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+
+        self._refresh_task = loop.create_task(self._refresh_token_async(current_mtime))
 
     @property
     def enabled(self) -> bool:
-        if bool(self._token) and not self._disabled:
-            return True
-        return self.refresh_token()
+        self._maybe_schedule_token_refresh()
+        # actual new token if any takes effect in the next cycle
+        return bool(self._token) and not self._disabled
 
     @property
     def _history_path(self) -> Path:
@@ -510,5 +546,7 @@ class BaseTracker(ABC):
         return tracker
 
     def close(self) -> None:
+        if self._refresh_task is not None:
+            self._refresh_task.cancel()
         for q in self._listeners:
             q.put_nowait(None)
