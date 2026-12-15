@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# type: ignore
 import argparse
 import json
 import threading
@@ -35,7 +36,7 @@ def fetch_anilist_covers(media_ids: list[int]) -> dict[int, str]:
             data=json.dumps({"query": query, "variables": {"ids": media_ids}}).encode(),
             headers={"Content-Type": "application/json", "User-Agent": "anime-rpc-screenshot"},
         )
-        with urllib.request.urlopen(req, timeout=5) as resp:
+        with urllib.request.urlopen(req, timeout=5) as resp:  # noqa: S310
             data = json.loads(resp.read().decode())
             return {m["id"]: m["coverImage"]["large"] for m in data["data"]["Page"]["media"]}
     except Exception:
