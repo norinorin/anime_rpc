@@ -6,6 +6,8 @@ import os
 from http import HTTPStatus
 from typing import Any, ClassVar
 
+import aiohttp
+
 from anime_rpc.metadata_providers import AniListMetadataProvider, MALMetadataProvider
 from anime_rpc.trackers.base_tracker import (
     BaseTracker,
@@ -61,29 +63,33 @@ class AniListTracker(BaseTracker):
             "Content-Type": "application/json",
             "Accept": "application/json",
         }
-        async with self.session.post(
-            self.API_URL,
-            json={"query": query, "variables": variables},
-            headers=headers,
-        ) as resp:
-            if resp.status == HTTPStatus.UNAUTHORIZED:
-                _LOGGER.error(
-                    "AniList token is invalid or expired. "
-                    "Run `anime_rpc --tracker-login` to re-authenticate."
-                )
-                self._disabled = True
-                return None
+        try:
+            async with self.session.post(
+                self.API_URL,
+                json={"query": query, "variables": variables},
+                headers=headers,
+            ) as resp:
+                if resp.status == HTTPStatus.UNAUTHORIZED:
+                    _LOGGER.error(
+                        "AniList token is invalid or expired. "
+                        "Run `anime_rpc --tracker-login` to re-authenticate."
+                    )
+                    self._disabled = True
+                    return None
 
-            if resp.status != HTTPStatus.OK:
-                _LOGGER.warning("AniList GraphQL failed with HTTP %d", resp.status)
-                return None
+                if resp.status != HTTPStatus.OK:
+                    _LOGGER.warning("AniList GraphQL failed with HTTP %d", resp.status)
+                    return None
 
-            payload: dict[str, Any] = await resp.json()
-            if errors := payload.get("errors"):
-                _LOGGER.warning("AniList GraphQL returned errors: %s", errors)
-                return None
+                payload: dict[str, Any] = await resp.json()
+                if errors := payload.get("errors"):
+                    _LOGGER.warning("AniList GraphQL returned errors: %s", errors)
+                    return None
 
-            return payload.get("data")
+                return payload.get("data")
+        except (aiohttp.ClientError, TimeoutError) as exc:
+            _LOGGER.warning("AniList GraphQL request failed: %s", exc)
+            return None
 
     async def _query_media(self, var_name: str, var_val: int) -> MediaEntry | None:
         query = f"""

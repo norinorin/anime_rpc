@@ -178,6 +178,7 @@ async def consumer_loop(
     last_state = State()
     last_origin: str = ""
     flags = UpdateFlag(0)
+    tracker_tasks: set[asyncio.Task[None]] = set()
 
     def _queue_get_with_timeout() -> Coroutine[Any, Any, State]:
         return asyncio.wait_for(queue.get(), timeout=1)
@@ -185,51 +186,63 @@ async def consumer_loop(
     states_logger = get_states_logger(verbose=CLI_ARGS.verbose)
     queue_get = _queue_get_with_timeout if CLI_ARGS.periodic_forced_updates else queue.get
 
-    while not event.is_set():
-        state, last_origin = await drain_queue(event, queue, queue_get, last_origin, last_state)
+    try:
+        while not event.is_set():
+            state, last_origin = await drain_queue(event, queue, queue_get, last_origin, last_state)
 
-        if state is None:
-            continue
-
-        states_logger.send(state)
-
-        url = state.get("url", "")
-        for provider in metadata_providers.values():
-            # the naming may be unclear but this checks if the provider can
-            # handle the url
-            if not provider.extract_id(url):
+            if state is None:
                 continue
 
-            if CLI_ARGS.fetch_episode_titles:
-                state = await wait(provider.update_episode_title_in(state), event)
+            states_logger.send(state)
 
-            state = await wait(provider.update_missing_metadata_in(state), event)
-            break
+            url = state.get("url", "")
+            for provider in metadata_providers.values():
+                # the naming may be unclear but this checks if the provider can
+                # handle the url
+                if not provider.extract_id(url):
+                    continue
 
-        if state and not validate_state(state):
-            _LOGGER.debug("Invalid state received: %s", state)
-            _LOGGER.debug("Overriding invalid state with an empty one...")
-            state = State()
+                if CLI_ARGS.fetch_episode_titles:
+                    state = await wait(provider.update_episode_title_in(state), event)
 
-        if tracker:
-            await tracker.update(state)
-            api_rewatching = await tracker.get_rewatching(
-                state.get("url"),
-                disabled=bool(state.get("disable_tracking")),
-            )
-            if api_rewatching is not None:
-                state["rewatching"] = api_rewatching
+                state = await wait(provider.update_missing_metadata_in(state), event)
+                break
 
-        flags = timer.tick(state, flags)
+            if state and not validate_state(state):
+                _LOGGER.debug("Invalid state received: %s", state)
+                _LOGGER.debug("Overriding invalid state with an empty one...")
+                state = State()
 
-        try:
-            last_state = await presence.update(state, last_state, flags=flags)
-        except Exception as e:
-            _LOGGER.exception("Failed to update presence: %s", e)
-            event.set()
-            break
+            if tracker:
+                task = asyncio.create_task(tracker.update(State(state)))
+                tracker_tasks.add(task)
+                task.add_done_callback(tracker_tasks.discard)
 
-        flags = UpdateFlag(0)
+                if (
+                    api_rewatching := await wait(
+                        tracker.get_rewatching(
+                            state.get("url"),
+                            disabled=bool(state.get("disable_tracking")),
+                        ),
+                        event,
+                    )
+                ) is not None:
+                    state["rewatching"] = api_rewatching
+
+            flags = timer.tick(state, flags)
+
+            try:
+                last_state = await presence.update(state, last_state, flags=flags)
+            except Exception as e:
+                _LOGGER.exception("Failed to update presence: %s", e)
+                event.set()
+                break
+
+            flags = UpdateFlag(0)
+    finally:
+        for task in tracker_tasks:
+            task.cancel()
+        await asyncio.gather(*tracker_tasks, return_exceptions=True)
 
 
 async def async_main() -> None:
