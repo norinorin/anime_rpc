@@ -14,8 +14,8 @@ _LOGGER = logging.getLogger("automatic_matcher")
 
 EP = "%ep%"
 MIN_N_SEQUENCE = 2
-SPACE_NORMALIZER = re.compile(r"\\\s+")
-NUM_NORMALIZER = re.compile(r"\d+")
+SPACE_NORMALISER = re.compile(r"\\\s+")
+NUM_NORMALISER = re.compile(r"\d+")
 HANGING_BACKSLASH = re.compile(r"(?<!\\)\\$")
 BRACKETED_HASH = re.compile(r"(\s*[\[\(][A-Fa-f0-9]{6,9}[\]\)])")
 STRUCTURAL_PENALTY = -5
@@ -33,8 +33,8 @@ class Candidate(TypedDict):
 
 def _escape_normalise_regex(pattern: str) -> str:
     pattern = re.escape(pattern)
-    pattern = SPACE_NORMALIZER.sub(r"\\s+", pattern)
-    return NUM_NORMALIZER.sub(r"\\d+", pattern)
+    pattern = SPACE_NORMALISER.sub(r"\\s+", pattern)
+    return NUM_NORMALISER.sub(r"\\d+", pattern)
 
 
 def exclude_non_media_files(filenames: list[str]) -> list[str]:

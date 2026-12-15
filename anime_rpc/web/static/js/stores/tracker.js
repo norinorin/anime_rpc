@@ -32,7 +32,7 @@ export function registerTrackerStore(Alpine) {
           this.trackerEs = es;
         }
       } catch (e) {
-        console.error("Failed to initialize tracker status:", e);
+        console.error("Failed to initialise tracker status:", e);
       }
     },
 

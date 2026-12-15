@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 EP_TEMPLATE = ("%ep%", r"(?P<ep>\d+(?:\.\d+)?)")
 EP_TITLE_TEMPLATE = ("%title%", r"(?P<title>.+)")
-EP_NORMALIZER = re.compile(r"^0+(?=\d)")
+EP_NORMALISER = re.compile(r"^0+(?=\d)")
 
 
 class Vars(TypedDict):
@@ -101,7 +101,7 @@ class BasePoller(ABC):
         groups = match.groupdict()
         ep = groups["ep"]
         title = groups.get("title")
-        return EP_NORMALIZER.sub("", ep), title.strip() if title else None
+        return EP_NORMALISER.sub("", ep), title.strip() if title else None
 
     def get_empty_state(self) -> State:
         return State(origin=self.origin())

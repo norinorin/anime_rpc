@@ -296,10 +296,9 @@ def test_ordered_filenames(
         assert "title" in generated_match.groupdict(), (
             f"Generated pattern missing %title% capture on {filename}"
         )
-        assert (
-            expected_match.group("title").strip()
-            == generated_match.group("title").strip()
-        ), f"Title mismatch on {filename}"
+        assert expected_match.group("title").strip() == generated_match.group("title").strip(), (
+            f"Title mismatch on {filename}"
+        )
 
 
 @pytest.mark.parametrize(
@@ -312,9 +311,7 @@ def test_ordered_filenames(
 def test_filenames_with_no_numbers(name: str, filenames: list[str]) -> None:
     pattern = build_filename_pattern(filenames)
 
-    assert pattern is None, (
-        f"Sequence {name} returns a pattern (should be None instead)"
-    )
+    assert pattern is None, f"Sequence {name} returns a pattern (should be None instead)"
 
 
 def test_filenames_with_hashes_only() -> None:

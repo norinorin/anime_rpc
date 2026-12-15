@@ -144,7 +144,7 @@ def _status_changed_callback(status, error, _error_detail, _user_data):  # type:
 
 
 @ffi.callback("void(Discord_ClientResult *, Discord_String, Discord_String, void *)")
-def _authorize_callback(result_ptr, code, redirect_uri, user_data):  # type: ignore
+def _authorise_callback(result_ptr, code, redirect_uri, user_data):  # type: ignore
     instance = ffi.from_handle(user_data)  # type: ignore
 
     try:
@@ -300,11 +300,11 @@ class Discord:
             self.last_application_id = application_id
             _ = (
                 CLI_ARGS.use_oauth2
-                and not self.try_authorize_with_stored_token()
-                and self.authorize()
+                and not self.try_authorise_with_stored_token()
+                and self.authorise()
             )
 
-    def try_authorize_with_stored_token(self) -> bool:
+    def try_authorise_with_stored_token(self) -> bool:
         if self.client is None:
             raise RuntimeError("Discord client is not initialised")
         if self.last_application_id is None:
@@ -361,7 +361,7 @@ class Discord:
             self.thread.join()
             self.thread = None
 
-    def authorize(self) -> None:
+    def authorise(self) -> None:
         if self.client is None:
             raise RuntimeError("Discord client is not initialised")
 
@@ -388,7 +388,7 @@ class Discord:
             )
             C.Discord_AuthorizationArgs_SetCodeChallenge(args, challenge_ptr)  # type: ignore
             C.Discord_Client_Authorize(  # type: ignore
-                self.client, args, _authorize_callback, ffi.NULL, self.self_handle
+                self.client, args, _authorise_callback, ffi.NULL, self.self_handle
             )
         finally:
             C.Discord_AuthorizationArgs_Drop(args)  # type: ignore

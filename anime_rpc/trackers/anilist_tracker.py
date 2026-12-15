@@ -35,7 +35,7 @@ class AniListTracker(BaseTracker):
     @classmethod
     def login(cls) -> None:
         print(
-            "1. Open this URL in your browser and authorize AniList:\n"
+            "1. Open this URL in your browser and authorise AniList:\n"
             f"   {cls._oauth_url()}\n"
             "2. Paste the access token below."
         )
