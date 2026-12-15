@@ -379,7 +379,9 @@ class BaseTracker(ABC):
             ok = await self._update_entry(
                 target["media_id"],
                 target["prev_progress"],
-                ListStatus(target["prev_status"]) or ListStatus.CURRENT,
+                ListStatus(target["prev_status"])
+                if target["prev_status"] is not None
+                else ListStatus.CURRENT,
                 target["prev_repeat"],
             )
 
