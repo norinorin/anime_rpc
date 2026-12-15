@@ -1,0 +1,155 @@
+<div
+  x-data="searchPanel()"
+  x-show="$store.ui.view === 'search'"
+  class="flex-1 md:!flex flex flex-col pt-8 md:pt-6 pb-5 px-0 h-full overflow-hidden min-w-0"
+>
+  <div class="px-6 flex items-center justify-between mb-4 flex-none">
+    <div class="flex items-center gap-2">
+      <button
+        x-show="!$store.ui.isDesktop"
+        @click="$store.ui.switchView('config')"
+        class="text-white hover:text-content-muted p-1"
+      >
+        <svg class="w-6 h-6 block"><use href="#icon-arrow-back" /></svg>
+      </button>
+      <h2 class="text-3xl font-bold">Search</h2>
+    </div>
+
+    <div class="flex items-center gap-2 text-xs">
+      <span
+        :class="$store.search.provider === 'myanimelist' ? 'text-content-muted' : 'text-content-subtle'"
+        >MAL</span
+      >
+      <button
+        @click="$store.search.toggleProvider()"
+        class="group rpc-toggle"
+        :class="$store.search.provider === 'anilist' ? 'bg-brand-anilist' : 'bg-brand-mal'"
+      >
+        <div
+          class="rpc-toggle-knob"
+          :class="$store.search.provider === 'anilist' ? 'translate-x-4' : 'translate-x-0'"
+        ></div>
+        <kbd
+          class="kbd-tooltip -bottom-8"
+          x-text="$utils.kbdText('Alt+P')"
+        ></kbd>
+      </button>
+      <span
+        :class="$store.search.provider === 'anilist' ? 'text-content-muted' : 'text-content-subtle'"
+        >AniList</span
+      >
+    </div>
+  </div>
+
+  <div class="px-6 mb-4 flex-none">
+    <div
+      class="flex items-center bg-surface-card rounded-xl px-3 py-1.5 border border-transparent focus-within:border-brand-blue"
+    >
+      <div class="flex items-center w-full">
+        <input
+          type="text"
+          x-ref="searchInput"
+          x-model="$store.search.query"
+          @input="$store.search.hoveredIndex = null"
+          @keydown.enter="$store.search.executeSearch()"
+          placeholder="Search title..."
+          class="rpc-input border-none py-1 flex-1"
+        />
+      </div>
+      <button
+        @click="$store.search.executeSearch()"
+        class="relative group text-white hover:text-content-muted p-1"
+      >
+        <svg class="w-5 h-5 block"><use href="#icon-search" /></svg>
+        <kbd
+          class="kbd-tooltip -bottom-4"
+          x-text="$utils.kbdText('Ctrl+K')"
+        ></kbd>
+      </button>
+    </div>
+  </div>
+
+  <div
+    id="search_scroll"
+    class="flex-1 min-h-0 mx-4 rpc-card p-3 overflow-y-auto no-scrollbar"
+  >
+    <template x-if="$store.search.results.length === 0">
+      <div
+        class="h-full min-h-[140px] flex flex-col items-center justify-center gap-1.5 text-sm text-content-subtle"
+      >
+        <svg class="w-6 h-6 opacity-40"><use href="#icon-manage-search" /></svg>
+        <span x-text="$store.search.emptyMessage"></span>
+      </div>
+    </template>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+      <template
+        x-for="(res, index) in $store.search.results"
+        :key="res.id || index"
+      >
+        <div
+          @click="$store.search.selectResult(res)"
+          :id="'result-' + index"
+          class="p-3 rounded-2xl cursor-pointer flex gap-3 transition-colors duration-150 border border-transparent group"
+          :class="$store.search.hoveredIndex === index ? 'bg-brand-blue text-white card-active' : 'hover:bg-surface-elevated bg-surface-item md:bg-transparent'"
+        >
+          <img
+            :src="res.image_url"
+            class="w-12 h-18 bg-surface-card rounded-md object-cover flex-shrink-0"
+          />
+
+          <div class="flex-1 flex flex-col justify-between overflow-hidden">
+            <div class="flex justify-between items-start gap-2">
+              <div
+                class="overflow-hidden w-full"
+                :title="res.title"
+                x-html="$utils.marqueeHtml(res.title, { classNames: 'text-sm font-bold leading-snug' })"
+              ></div>
+              <span
+                class="text-sm font-bold flex-shrink-0 tabular-nums"
+                :class="$store.search.hoveredIndex === index ? 'text-white' : 'text-status-success'"
+                :style="$store.search.hoveredIndex === index ? '' : { color: $utils.getScoreColor(res.score) }"
+                x-text="res.score ? (res.score / 10).toFixed(2) + ' ★' : 'N/A'"
+              ></span>
+            </div>
+
+            <div class="flex items-center justify-between text-xs mt-1">
+              <div
+                class="flex items-center gap-2"
+                :class="$store.search.hoveredIndex === index ? 'text-white' : 'text-content-muted'"
+              >
+                <span
+                  x-show="res.media_format"
+                  x-text="res.media_format ? res.media_format.toUpperCase() : ''"
+                ></span>
+                <span x-show="res.year" x-text="res.year"></span>
+                <span
+                  x-show="res.status"
+                  :class="$utils.getStatusColor(res.status, $store.search.hoveredIndex === index)"
+                  x-text="$utils.formatStatus(res.status)"
+                ></span>
+              </div>
+
+              <button
+                @click.stop="$utils.openUrl(res.url)"
+                class="p-1 hover:opacity-80"
+              >
+                <svg class="w-4 h-4 block">
+                  <use href="#icon-open-in-new" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <div
+    x-show="$store.tracker.enabled"
+    x-cloak
+    class="hidden md:flex flex-none mx-4 mt-4 rpc-card px-5 py-4 flex-col gap-3"
+  >
+    <!-- @include components/tracking-history.html -->
+  </div>
+</div>

@@ -86,7 +86,7 @@ skip-magic-trailing-comma = false
 packages = ["anime_rpc"]
 
 [tool.setuptools.package-data]
-"anime_rpc" = ["include/*", "lib/*"]
+"anime_rpc" = ["include/*", "lib/*", "web/static/**/*"]
 
 [tool.setuptools_scm]
 write_to = "anime_rpc/_version.py"

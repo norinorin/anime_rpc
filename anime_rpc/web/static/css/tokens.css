@@ -1,0 +1,23 @@
+:root {
+  --bg-base: #000000;
+  --bg-card: #151515;
+  --bg-elevated: #1a1a1a;
+  --bg-item: #111111;
+
+  --border-default: #2a2a2c;
+  --border-muted: #666666;
+  --border-tooltip: #333333;
+
+  --color-blue: #3e91ff;
+  --color-blue-hover: #60a5fa;
+  --color-blue-active: #2563eb;
+  --color-anilist: #0b1622;
+  --color-mal: #2e51a2;
+
+  --color-success: #10b981;
+  --color-danger: #ef4444;
+  --color-warning-bg: #47381c;
+
+  --text-muted: #888888;
+  --text-subtle: #666666;
+}

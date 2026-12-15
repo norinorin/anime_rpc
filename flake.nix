@@ -93,6 +93,7 @@
           pkgs.ruff
           pkgs.basedpyright
           pkgs.uv
+          pkgs.tailwindcss_4
         ];
 
         env =
@@ -113,6 +114,10 @@
           };
 
         shellHook = ''
+          if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            git config core.hooksPath .githooks
+          fi
+
           if [ -L .venv/bin/python ] && [ "$(readlink -f .venv/bin/python)" != "$(readlink -f "${python}/bin/python3")" ]; then
             echo "Stale .venv detected (nixpkgs Python changed); recreating..."
             rm -rf .venv

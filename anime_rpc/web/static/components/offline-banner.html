@@ -1,0 +1,12 @@
+<div
+  x-show="$store.daemon.sseState !== 'connected' && $store.search.results.length > 0 && ($store.ui.view === 'search' || $store.ui.isDesktop)"
+  x-cloak
+  class="w-full flex-none bg-status-warning text-amber-200 text-xs px-4 py-2 flex items-center justify-center gap-2 border-b border-line"
+>
+  <svg class="w-4 h-4 flex-shrink-0"><use href="#icon-warning" /></svg>
+  <span
+    >Offline — showing cached
+    <span x-text="$utils.formatProvider($store.search.provider)"></span>
+    results</span
+  >
+</div>

@@ -22,7 +22,8 @@
 
       nativeBuildInputs =
         (old.nativeBuildInputs or [])
-        ++ lib.optionals stdenv.hostPlatform.isLinux [pkgs.autoPatchelfHook];
+        ++ lib.optionals stdenv.hostPlatform.isLinux [pkgs.autoPatchelfHook]
+        ++ [pkgs.tailwindcss_4];
 
       buildInputs =
         (old.buildInputs or [])
@@ -32,6 +33,15 @@
           libpulseaudio
           libX11
         ];
+
+      preBuild =
+        (old.preBuild or "")
+        + ''
+          tailwindcss \
+            -i anime_rpc/web/src/app.css \
+            -o anime_rpc/web/static/css/app.css \
+            --minify
+        '';
     });
   };
 

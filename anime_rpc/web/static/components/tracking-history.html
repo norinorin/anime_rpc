@@ -1,0 +1,149 @@
+<button
+  type="button"
+  @click="$store.tracker.historyOpen = !$store.tracker.historyOpen"
+  class="w-full flex items-center justify-between text-left"
+>
+  <div class="flex items-center gap-2 md:gap-2.5">
+    <svg class="w-4 h-4 md:w-4.5 md:h-4.5 text-brand-blue flex-shrink-0">
+      <use href="#icon-history" />
+    </svg>
+    <span class="text-sm font-medium md:font-semibold text-white"
+      >Tracking History</span
+    >
+    <span
+      x-show="$store.tracker.mode"
+      x-text="$utils.formatProvider($store.tracker.mode, { short: true })"
+      :class="$utils.providerBadgeClass($store.tracker.mode)"
+      class="rpc-badge translate-y-px"
+    ></span>
+    <span
+      x-show="$store.tracker.history.length > 0"
+      x-text="$store.tracker.history.length + ' recent'"
+      class="hidden md:inline text-xs text-content-subtle translate-y-px"
+    ></span>
+  </div>
+  <span
+    class="text-[10px] text-content-muted hover:text-white transition-colors"
+    x-text="$store.tracker.historyOpen ? '▲' : '▼'"
+  ></span>
+</button>
+
+<div
+  x-show="$store.tracker.historyOpen"
+  x-transition
+  class="flex flex-col gap-2"
+>
+  <div
+    x-show="$store.tracker.error"
+    x-text="$store.tracker.error"
+    class="text-xs text-status-danger bg-status-danger/10 border border-status-danger/30 rounded-xl px-3 py-1.5"
+  ></div>
+
+  <template x-if="$store.tracker.history.length === 0">
+    <p class="text-xs text-content-subtle py-2 md:py-4 text-center">
+      No episodes tracked yet
+    </p>
+  </template>
+
+  <div
+    x-show="$store.tracker.history.length > 0"
+    class="flex flex-col gap-1.5 max-h-40 md:max-h-52 overflow-y-auto no-scrollbar"
+  >
+    <template x-for="entry in $store.tracker.history" :key="entry.id">
+      <div
+        class="rpc-card-item px-3 py-2 md:px-3.5 md:py-2.5 flex items-center justify-between gap-2 md:gap-4 hover:border-line transition-colors"
+        :class="entry.undone ? 'opacity-50' : ''"
+      >
+        <div
+          class="min-w-0 flex-1 flex flex-col md:flex-row md:items-center gap-0.5 md:gap-1.5"
+        >
+          <div class="min-w-0 flex items-center gap-1 md:gap-1.5">
+            <span
+              class="text-xs font-semibold text-white truncate"
+              :class="entry.undone ? 'line-through text-content-muted' : ''"
+              :title="entry.title"
+              x-text="entry.title"
+            ></span>
+            <button
+              type="button"
+              x-show="entry.url"
+              @click="$utils.openUrl(entry.url)"
+              class="text-content-muted hover:text-brand-blue flex-shrink-0"
+            >
+              <svg class="w-3 h-3 md:w-3.5 md:h-3.5 block">
+                <use href="#icon-open-in-new" />
+              </svg>
+            </button>
+          </div>
+
+          <div
+            class="flex md:hidden items-center gap-1.5 text-[11px] text-content-muted tabular-nums"
+          >
+            <span>
+              Ep <span x-text="entry.prev_progress"></span> →
+              <span
+                class="text-white font-medium"
+                x-text="'Ep ' + entry.new_progress"
+              ></span>
+            </span>
+            <span>•</span>
+            <span
+              :class="entry.new_status === 'COMPLETED' ? 'text-status-success' : ''"
+              x-text="$utils.formatTrackerStatus(entry.new_status)"
+            ></span>
+            <span>•</span>
+            <span
+              x-text="$utils.formatTimeAgo(entry.timestamp, $store.ui.now)"
+            ></span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 flex-shrink-0 text-xs">
+          <span
+            class="hidden md:inline tabular-nums text-content-muted whitespace-nowrap"
+          >
+            Ep <span x-text="entry.prev_progress"></span> →
+            <span
+              class="text-white font-semibold"
+              x-text="'Ep ' + entry.new_progress"
+            ></span>
+          </span>
+
+          <span
+            class="hidden md:inline text-[11px] font-medium px-2 py-0.5 rounded-md border whitespace-nowrap"
+            :class="$utils.trackerStatusBadgeClass(entry.new_status)"
+            x-text="$utils.formatTrackerStatus(entry.new_status)"
+          ></span>
+
+          <span
+            class="hidden md:inline text-[11px] text-content-muted tabular-nums w-14 text-right whitespace-nowrap"
+            x-text="$utils.formatTimeAgo(entry.timestamp, $store.ui.now)"
+          ></span>
+
+          <div class="md:w-20 flex justify-end">
+            <template x-if="$store.tracker.canUndo(entry)">
+              <button
+                type="button"
+                @click="$store.tracker.undo(entry.id)"
+                :disabled="$store.tracker.undoingId === entry.id"
+                class="rpc-btn-secondary flex items-center gap-1"
+              >
+                <svg class="w-3 h-3 block"><use href="#icon-undo" /></svg>
+                <span
+                  x-text="$store.tracker.undoingId === entry.id ? '...' : 'Undo'"
+                ></span>
+              </button>
+            </template>
+
+            <template x-if="!$store.tracker.canUndo(entry)">
+              <span
+                class="text-[11px] text-content-subtle px-1.5 whitespace-nowrap"
+                x-text="entry.undone ? 'Undone' : 'Superseded'"
+              ></span>
+            </template>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
+</div>

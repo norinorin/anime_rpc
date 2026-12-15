@@ -1,0 +1,41 @@
+@utility rpc-input {
+  @apply bg-transparent border-b border-line focus:border-brand-blue text-sm py-1.5 outline-none transition-colors text-white placeholder-content-subtle;
+}
+
+@layer components {
+  .rpc-card {
+    @apply bg-surface-card rounded-3xl border border-line/50;
+  }
+
+  .rpc-card-item {
+    @apply bg-surface-item rounded-2xl border border-line/40;
+  }
+
+  .rpc-input {
+    @apply bg-transparent border-b border-line focus:border-brand-blue text-sm py-1.5 outline-none transition-colors text-white placeholder-content-subtle;
+  }
+
+  .rpc-toggle {
+    @apply relative w-9 h-5 rounded-full p-0.5 transition-colors;
+  }
+
+  .rpc-toggle-knob {
+    @apply w-4 h-4 bg-white rounded-full transition-transform;
+  }
+
+  .rpc-btn-secondary {
+    @apply px-2.5 py-1 rounded-lg text-xs font-medium bg-surface-elevated hover:bg-brand-blue text-white border border-line transition-colors disabled:opacity-50;
+  }
+
+  .rpc-badge {
+    @apply inline-block text-[10px] leading-none tracking-wider px-1.5 py-0.5 rounded border border-line text-content-muted;
+  }
+
+  .rpc-stepper-btn {
+    @apply w-6 h-6 rounded-md bg-surface-elevated hover:bg-brand-blue text-content-muted hover:text-white border border-line flex items-center justify-center text-xs font-bold transition-colors;
+  }
+
+  .rpc-number-input {
+    @apply rpc-input w-14 text-center tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none;
+  }
+}

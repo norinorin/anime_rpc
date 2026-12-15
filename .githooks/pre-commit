@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if git diff --cached --name-only | grep -qE '^anime_rpc/web/'; then
+  if ! command -v tailwindcss >/dev/null 2>&1; then
+    echo "pre-commit: tailwindcss not found in PATH (run inside 'nix develop')" >&2
+    exit 1
+  fi
+
+  tailwindcss \
+    -i anime_rpc/web/src/app.css \
+    -o anime_rpc/web/static/css/app.css \
+    --minify
+  git add anime_rpc/web/static/css/app.css
+fi
