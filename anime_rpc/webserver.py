@@ -6,7 +6,7 @@ import json
 import logging
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import aiohttp_cors
 from aiohttp.web_response import json_response
@@ -176,7 +176,15 @@ async def tracker_undo_handler(request: Request) -> Response:
     if not tracker or not tracker.enabled:
         return json_response({"error": "Tracker is not enabled"}, status=400)
 
-    data = await request.json()
+    try:
+        data = await request.json()
+    except json.JSONDecodeError:
+        return json_response({"error": "Invalid JSON body"}, status=400)
+
+    if not isinstance(data, dict):
+        return json_response({"error": "Expected JSON object"}, status=400)
+
+    data = cast("dict[str, Any]", data)
     entry_id = data.get("id")
     if not entry_id:
         return json_response({"error": "Missing entry id"}, status=400)
