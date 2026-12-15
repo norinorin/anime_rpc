@@ -45,6 +45,13 @@ class AniListTracker(BaseTracker):
         save_tracker_token(cls.mode, token)
         _LOGGER.info("AniList token saved to keyring.")
 
+    def _canonical_key(self, url: str) -> str | None:
+        if al_id := AniListMetadataProvider.extract_id(url):
+            return f"anilist:{al_id}"
+        if mal_id := MALMetadataProvider.extract_id(url):
+            return f"mal:{mal_id}"
+        return None
+
     async def _graphql(self, query: str, variables: dict[str, Any]) -> dict[str, Any] | None:
         if not self._token:
             return None

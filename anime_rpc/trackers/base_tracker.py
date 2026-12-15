@@ -22,6 +22,8 @@ from anime_rpc.states import State, WatchingState
 _LOGGER = logging.getLogger("tracker")
 MAX_HISTORY_ENTRIES = 50
 TOKEN_REFRESH_INTERVAL = 30.0  # seconds
+NEGATIVE_LOOKUP_TTL = 120.0  # seconds
+REWATCHING_CACHE_TTL = 60.0  # seconds
 
 
 class TrackerMode(StrEnum):
@@ -105,20 +107,24 @@ class BaseTracker(ABC):
         self._last_token_check: float = monotonic()
         self._disabled: bool = False
 
-        self._url_to_media_id: dict[str, int] = {}
+        self._key_to_media_id: dict[str, int] = {}
+        self._failed_lookup_until: dict[str, float] = {}
         self._processed: set[tuple[int, int]] = set()
         self._in_flight: set[tuple[str, int]] = set()
         self._history: list[HistoryEntry] = self._load_history()
         self._listeners: list[asyncio.Queue[TrackerStatus | None]] = []
 
-        self._url_to_rewatching: dict[str, bool] = {}
-        self._active_url: str | None = None
+        self._rewatching_cache: dict[int, tuple[bool | None, float]] = {}
+        self._active_media_id: int | None = None
         self._active_rewatching: bool | None = None
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         if hasattr(cls, "mode"):
             BaseTracker.registry[cls.mode] = cls
+
+    @abstractmethod
+    def _canonical_key(self, url: str) -> str | None: ...
 
     @classmethod
     @abstractmethod
@@ -141,6 +147,15 @@ class BaseTracker(ABC):
 
     @abstractmethod
     async def _delete_entry(self, entry: MediaEntry) -> bool: ...
+
+    def _is_lookup_backed_off(self, key: str) -> bool:
+        expires_at = self._failed_lookup_until.get(key)
+        if expires_at is None:
+            return False
+        if monotonic() < expires_at:
+            return True
+        self._failed_lookup_until.pop(key, None)
+        return False
 
     def refresh_token(self, *, force: bool = False) -> bool:
         now = monotonic()
@@ -233,8 +248,10 @@ class BaseTracker(ABC):
         if state.get("watching_state") != WatchingState.PLAYING:
             return
 
-        url = state.get("url", "")
-        if not url:
+        if not (url := state.get("url", "")):
+            return
+
+        if not (key := self._canonical_key(url)):
             return
 
         if not self.enabled:
@@ -249,9 +266,9 @@ class BaseTracker(ABC):
         if ep_num is None:
             return
 
-        known_media_id = self._url_to_media_id.get(url)
+        known_media_id = self._key_to_media_id.get(key)
         if (position / duration) < self.threshold:
-            # Allow re-bumping if the user undid an episode and rewound below threshold
+            # allow re-bumping if the user undid an episode and rewound below threshold
             if known_media_id is not None:
                 self._processed.discard((known_media_id, ep_num))
             return
@@ -259,23 +276,25 @@ class BaseTracker(ABC):
         if known_media_id is not None and (known_media_id, ep_num) in self._processed:
             return
 
-        flight_key = (url, ep_num)
+        flight_key = (key, ep_num)
         if flight_key in self._in_flight:
             return
 
         self._in_flight.add(flight_key)
         try:
-            await self._sync_episode(state, url, ep_num)
+            await self._sync_episode(state, url, key, ep_num)
         finally:
             self._in_flight.discard(flight_key)
 
-    async def _sync_episode(self, state: State, url: str, episode: int) -> None:
+    async def _sync_episode(self, state: State, url: str, key: str, episode: int) -> None:
         entry = await self._get_entry_by_url(url)
         if not entry:
+            self._failed_lookup_until[key] = monotonic() + NEGATIVE_LOOKUP_TTL
             return
 
         media_id = entry["media_id"]
-        self._url_to_media_id[url] = media_id
+        self._key_to_media_id[key] = media_id
+        self._failed_lookup_until.pop(key, None)
         processed_key = (media_id, episode)
         if processed_key in self._processed:
             return
@@ -337,9 +356,7 @@ class BaseTracker(ABC):
                 )
             )
             new_rewatching = next_status in (ListStatus.REPEATING, ListStatus.COMPLETED)
-            self._url_to_rewatching[url] = new_rewatching
-            if self._active_url == url:
-                self._set_active_rewatching(url, new_rewatching)
+            self._set_media_rewatching(media_id, new_rewatching)
 
     async def undo(self, entry_id: str) -> tuple[bool, str]:
         if not self.enabled:
@@ -389,13 +406,16 @@ class BaseTracker(ABC):
             return False, f"Failed to revert progress on {self.mode.value}."
 
         target["undone"] = True
-        restored_rewatching = target["prev_status"] in (ListStatus.REPEATING, ListStatus.COMPLETED)
-        for cached_url, cached_id in self._url_to_media_id.items():
-            if cached_id == target["media_id"]:
-                self._url_to_rewatching[cached_url] = restored_rewatching
-                if self._active_url == cached_url:
-                    self._set_active_rewatching(cached_url, restored_rewatching)
+        if undo_key := self._canonical_key(target["url"]):
+            self._key_to_media_id[undo_key] = target["media_id"]
+            self._failed_lookup_until.pop(undo_key, None)
 
+        restored_rewatching: bool | None = (
+            target["prev_status"] in (ListStatus.REPEATING, ListStatus.COMPLETED)
+            if target["was_in_list"] and target["prev_status"] is not None
+            else None
+        )
+        self._set_media_rewatching(target["media_id"], restored_rewatching)
         self._save_history()
         self._broadcast()
         _LOGGER.info(
@@ -410,39 +430,62 @@ class BaseTracker(ABC):
     def active_rewatching(self) -> bool | None:
         return self._active_rewatching
 
-    def _set_active_rewatching(self, url: str | None, value: bool | None) -> None:
-        changed = self._active_url != url or self._active_rewatching != value
-        self._active_url = url
+    def _set_active_media(self, media_id: int | None, value: bool | None) -> None:
+        changed = self._active_media_id != media_id or self._active_rewatching != value
+        self._active_media_id = media_id
         self._active_rewatching = value
         if changed:
             self._broadcast()
 
+    def _set_media_rewatching(self, media_id: int, value: bool | None) -> None:
+        self._rewatching_cache[media_id] = (value, monotonic() + REWATCHING_CACHE_TTL)
+        if self._active_media_id == media_id:
+            self._set_active_media(media_id, value)
+
     async def get_rewatching(self, url: str | None, *, disabled: bool = False) -> bool | None:
         if disabled or not url or not self.enabled:
-            self._set_active_rewatching(None, None)
+            self._set_active_media(None, None)
             return None
 
-        if url in self._url_to_rewatching:
-            val = self._url_to_rewatching[url]
-            self._set_active_rewatching(url, val)
-            return val
+        key = self._canonical_key(url)
+        if key is None:
+            self._set_active_media(None, None)
+            return None
+
+        media_id = self._key_to_media_id.get(key)
+        if media_id is not None and (cached := self._rewatching_cache.get(media_id)) is not None:
+            val, expires_at = cached
+            if monotonic() < expires_at:
+                self._set_active_media(media_id, val)
+                return val
+
+        if self._is_lookup_backed_off(key):
+            self._set_active_media(None, None)
+            return None
 
         try:
-            media_id = self._url_to_media_id.get(url)
+            media_id = self._key_to_media_id.get(key)
             entry = (
                 await self._get_entry_by_id(media_id)
                 if media_id is not None
                 else await self._get_entry_by_url(url)
             )
             if not entry:
-                self._set_active_rewatching(url, None)
+                self._failed_lookup_until[key] = monotonic() + NEGATIVE_LOOKUP_TTL
+                self._set_active_media(None, None)
                 return None
 
-            self._url_to_media_id[url] = entry["media_id"]
-            is_rewatching = entry["status"] in (ListStatus.REPEATING, ListStatus.COMPLETED)
+            media_id = entry["media_id"]
+            self._key_to_media_id[key] = media_id
+            self._failed_lookup_until.pop(key, None)
+            is_rewatching: bool | None = (
+                entry["status"] in (ListStatus.REPEATING, ListStatus.COMPLETED)
+                if entry["in_list"] and entry["status"] is not None
+                else None
+            )
 
-            self._url_to_rewatching[url] = is_rewatching
-            self._set_active_rewatching(url, is_rewatching)
+            self._set_media_rewatching(media_id, is_rewatching)
+            self._set_active_media(media_id, is_rewatching)
             return is_rewatching
         except Exception:
             _LOGGER.debug(
@@ -450,7 +493,8 @@ class BaseTracker(ABC):
                 url,
                 exc_info=True,
             )
-            self._set_active_rewatching(url, None)
+            self._failed_lookup_until[key] = monotonic() + NEGATIVE_LOOKUP_TTL
+            self._set_active_media(None, None)
             return None
 
     @classmethod
