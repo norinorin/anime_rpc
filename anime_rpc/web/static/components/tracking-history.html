@@ -52,7 +52,7 @@
     <template x-for="entry in $store.tracker.history" :key="entry.id">
       <div
         class="rpc-card-item px-3 py-2 md:px-3.5 md:py-2.5 flex items-center justify-between gap-2 md:gap-4 hover:border-line transition-colors"
-        :class="entry.undone ? 'opacity-50' : ''"
+        :class="entry.undone ? 'opacity-50 saturate-50' : ''"
       >
         <div
           class="min-w-0 flex-1 flex flex-col md:flex-row md:items-center gap-0.5 md:gap-1.5"
