@@ -88,7 +88,8 @@
         :key="res.id || index"
       >
         <div
-          @click="$store.search.selectResult(res)"
+          @click="($event.ctrlKey || $event.metaKey) ? $utils.openUrl(res.url) : $store.search.selectResult(res)"
+          @auxclick.middle.prevent="$utils.openUrl(res.url)"
           :id="'result-' + index"
           class="p-3 rounded-2xl cursor-pointer flex gap-3 transition-colors duration-150 border border-transparent group"
           :class="$store.search.hoveredIndex === index ? 'bg-brand-blue text-white card-active' : 'hover:bg-surface-elevated bg-surface-item md:bg-transparent'"
@@ -102,6 +103,7 @@
             <div class="flex justify-between items-start gap-2">
               <div
                 class="overflow-hidden w-full"
+                :class="$store.ui.ctrlHeld ? 'group-hover:underline' : ''"
                 :title="res.title"
                 x-html="$utils.marqueeHtml(res.title, { classNames: 'text-sm font-bold leading-snug' })"
               ></div>
@@ -132,7 +134,7 @@
 
               <button
                 @click.stop="$utils.openUrl(res.url)"
-                class="p-1 hover:opacity-80"
+                class="p-1 hover:opacity-80 cursor-pointer"
               >
                 <svg class="w-4 h-4 block">
                   <use href="#icon-open-in-new" />

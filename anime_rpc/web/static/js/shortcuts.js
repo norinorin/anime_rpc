@@ -82,7 +82,11 @@ export function bindKeyboardShortcuts(Alpine) {
 
       if (e.key === "Enter" && curr !== null && !isInputFocused) {
         e.preventDefault();
-        search.selectResult(search.results[curr]);
+        if (isCmdOrCtrl && search.results[curr]?.url) {
+          openUrl(search.results[curr].url);
+        } else {
+          search.selectResult(search.results[curr]);
+        }
         return;
       }
 
