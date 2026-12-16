@@ -220,11 +220,28 @@
           :class="$store.config.isRewatchingManaged ? 'text-content-muted' : ''"
           >Rewatching</span
         >
-        <span
+        <div
           x-show="$store.config.isRewatchingManaged"
-          class="text-[11px] text-content-subtle"
-          x-text="'Synced from ' + $utils.formatProvider($store.tracker.mode)"
-        ></span>
+          class="flex items-center gap-1 text-[11px] text-content-subtle"
+        >
+          <span
+            x-text="'Synced from ' + $utils.formatProvider($store.tracker.mode)"
+          ></span>
+          <span>·</span>
+          <button
+            type="button"
+            @click="$store.tracker.refresh()"
+            :disabled="$store.tracker.refreshing || $store.tracker.refreshRemaining > 0"
+            class="text-brand-blue hover:underline disabled:text-content-subtle disabled:no-underline disabled:pointer-events-none tabular-nums"
+            x-text="
+        $store.tracker.refreshing
+          ? 'Refreshing...'
+          : $store.tracker.refreshRemaining > 0
+            ? `Refresh (${$store.tracker.refreshRemaining}s)`
+            : 'Refresh'
+      "
+          ></button>
+        </div>
       </div>
 
       <button

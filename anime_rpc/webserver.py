@@ -202,7 +202,9 @@ async def pollers_sse_handler(request: Request) -> StreamResponse:
 
 def _tracker_status(tracker: BaseTracker | None) -> TrackerStatus:
     if tracker is None:
-        return TrackerStatus(enabled=False, mode=None, history=[], rewatching=None)
+        return TrackerStatus(
+            enabled=False, mode=None, history=[], rewatching=None, activeMediaId=None
+        )
     return tracker.get_status()
 
 
@@ -264,6 +266,15 @@ async def tracker_undo_handler(request: Request) -> Response:
         return json_response({"error": message}, status=409)
 
     return json_response({"status": "ok"})
+
+
+async def handle_tracker_refresh(request: Request) -> Response:
+    tracker: BaseTracker | None = request.app.get("tracker")
+    if tracker is None:
+        return json_response({"ok": False, "message": "Tracker not configured.", "retry_after": 0})
+
+    ok, message, retry_after = await tracker.refresh()
+    return json_response({"ok": ok, "message": message, "retry_after": retry_after})
 
 
 def get_static_path() -> Path:
@@ -432,6 +443,7 @@ async def get_app(
     app.router.add_get("/tracker/status", tracker_status_handler)
     app.router.add_get("/tracker/events", tracker_sse_handler)
     app.router.add_post("/tracker/undo", tracker_undo_handler)
+    app.router.add_post("/tracker/refresh", handle_tracker_refresh)
     cors = aiohttp_cors.setup(
         app,
         defaults={

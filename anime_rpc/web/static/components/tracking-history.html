@@ -1,7 +1,10 @@
-<button
-  type="button"
+<div
+  role="button"
+  tabindex="0"
   @click="$store.tracker.historyOpen = !$store.tracker.historyOpen"
-  class="w-full flex items-center justify-between text-left"
+  @keydown.enter.prevent="$store.tracker.historyOpen = !$store.tracker.historyOpen"
+  @keydown.space.prevent="$store.tracker.historyOpen = !$store.tracker.historyOpen"
+  class="w-full flex items-center justify-between text-left cursor-pointer select-none"
 >
   <div class="flex items-center gap-2 md:gap-2.5">
     <svg class="w-4 h-4 md:w-4.5 md:h-4.5 text-brand-blue flex-shrink-0">
@@ -22,11 +25,39 @@
       class="hidden md:inline text-xs text-content-subtle translate-y-px"
     ></span>
   </div>
-  <span
-    class="text-[10px] text-content-muted hover:text-white transition-colors"
-    x-text="$store.tracker.historyOpen ? '▲' : '▼'"
-  ></span>
-</button>
+
+  <div class="flex items-center gap-2">
+    <button
+      type="button"
+      x-show="$store.tracker.enabled"
+      @click.stop="$store.tracker.refresh()"
+      :disabled="$store.tracker.refreshing || $store.tracker.refreshRemaining > 0 || !$store.tracker.activeMediaId"
+      :title="
+        $store.tracker.refreshRemaining > 0
+          ? `Available in ${$store.tracker.refreshRemaining}s`
+          : 'Re-fetch status from tracker'
+      "
+      class="inline-flex items-center gap-1 text-[11px] text-content-muted hover:text-white disabled:opacity-50 disabled:pointer-events-none transition-colors"
+    >
+      <svg
+        class="w-3.5 h-3.5 block"
+        :class="$store.tracker.refreshing ? 'animate-spin text-brand-blue' : ''"
+      >
+        <use href="#icon-refresh" />
+      </svg>
+      <span
+        x-show="$store.tracker.refreshRemaining > 0"
+        x-text="$store.tracker.refreshRemaining + 's'"
+        class="tabular-nums"
+      ></span>
+    </button>
+
+    <span
+      class="text-[10px] text-content-muted hover:text-white transition-colors"
+      x-text="$store.tracker.historyOpen ? '▲' : '▼'"
+    ></span>
+  </div>
+</div>
 
 <div
   x-show="$store.tracker.historyOpen"

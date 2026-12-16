@@ -24,7 +24,7 @@ from anime_rpc.ux import get_logger
 _LOGGER = get_logger("tracker")
 MAX_HISTORY_ENTRIES = 50
 NEGATIVE_LOOKUP_TTL = 120.0  # seconds
-REWATCHING_CACHE_TTL = 60.0  # seconds
+REFRESH_COOLDOWN = 15.0  # seconds
 
 
 class TrackerMode(StrEnum):
@@ -72,6 +72,7 @@ class TrackerStatus(TypedDict):
     mode: str | None
     history: list[HistoryEntry]
     rewatching: bool | None
+    activeMediaId: int | None
 
 
 def _keyring_account(mode: TrackerMode) -> str:
@@ -136,9 +137,12 @@ class BaseTracker(ABC):
         self._history: list[HistoryEntry] = self._load_history()
         self._listeners: list[asyncio.Queue[TrackerStatus | None]] = []
 
-        self._rewatching_cache: dict[int, tuple[bool | None, float]] = {}
+        self._rewatching_cache: dict[int, bool | None] = {}
         self._active_media_id: int | None = None
+        self._active_url: str | None = None
         self._active_rewatching: bool | None = None
+        self._last_refresh_at: float = 0.0
+        self._refreshing: bool = False
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -251,6 +255,7 @@ class BaseTracker(ABC):
             mode=self.mode.value,
             history=self.get_history(),
             rewatching=self._active_rewatching,
+            activeMediaId=self._active_media_id,
         )
 
     def subscribe(self) -> asyncio.Queue[TrackerStatus | None]:
@@ -502,7 +507,14 @@ class BaseTracker(ABC):
     def active_rewatching(self) -> bool | None:
         return self._active_rewatching
 
-    def _set_active_media(self, media_id: int | None, value: bool | None) -> None:
+    def _set_active_media(
+        self,
+        media_id: int | None,
+        value: bool | None,
+        url: str | None = None,
+    ) -> None:
+        if url is not None or media_id is None:
+            self._active_url = url
         changed = self._active_media_id != media_id or self._active_rewatching != value
         self._active_media_id = media_id
         self._active_rewatching = value
@@ -510,9 +522,9 @@ class BaseTracker(ABC):
             self._broadcast()
 
     def _set_media_rewatching(self, media_id: int, value: bool | None) -> None:
-        self._rewatching_cache[media_id] = (value, monotonic() + REWATCHING_CACHE_TTL)
+        self._rewatching_cache[media_id] = value
         if self._active_media_id == media_id:
-            self._set_active_media(media_id, value)
+            self._set_active_media(media_id, value, self._active_url)
 
     async def get_rewatching(self, url: str | None, *, disabled: bool = False) -> bool | None:
         if disabled or not url or not self.enabled:
@@ -525,18 +537,16 @@ class BaseTracker(ABC):
             return None
 
         media_id = self._key_to_media_id.get(key)
-        if media_id is not None and (cached := self._rewatching_cache.get(media_id)) is not None:
-            val, expires_at = cached
-            if monotonic() < expires_at:
-                self._set_active_media(media_id, val)
-                return val
+        if media_id is not None and media_id in self._rewatching_cache:
+            val = self._rewatching_cache[media_id]
+            self._set_active_media(media_id, val, url)
+            return val
 
         if self._is_lookup_backed_off(key):
-            self._set_active_media(None, None)
+            self._set_active_media(None, None, url)
             return None
 
         try:
-            media_id = self._key_to_media_id.get(key)
             _LOGGER.api("Checking rewatching state for %s", url)
             entry = (
                 await self._get_entry_by_id(media_id)
@@ -545,7 +555,7 @@ class BaseTracker(ABC):
             )
             if not entry:
                 self._failed_lookup_until[key] = monotonic() + NEGATIVE_LOOKUP_TTL
-                self._set_active_media(None, None)
+                self._set_active_media(None, None, url)
                 return None
 
             media_id = entry["media_id"]
@@ -558,7 +568,7 @@ class BaseTracker(ABC):
             )
 
             self._set_media_rewatching(media_id, is_rewatching)
-            self._set_active_media(media_id, is_rewatching)
+            self._set_active_media(media_id, is_rewatching, url)
             return is_rewatching
         except Exception:
             _LOGGER.debug(
@@ -567,7 +577,7 @@ class BaseTracker(ABC):
                 exc_info=True,
             )
             self._failed_lookup_until[key] = monotonic() + NEGATIVE_LOOKUP_TTL
-            self._set_active_media(None, None)
+            self._set_active_media(None, None, url)
             return None
 
     @classmethod
@@ -581,6 +591,57 @@ class BaseTracker(ABC):
         if not tracker.enabled:
             _LOGGER.debug("No token found for %s; automatic tracking inactive.", mode.value)
         return tracker
+
+    async def refresh(self) -> tuple[bool, str, int]:
+        if not self.enabled:
+            return False, "Tracker is not enabled.", 0
+
+        if self._refreshing:
+            return False, "Refresh already in progress.", 0
+
+        elapsed = monotonic() - self._last_refresh_at
+        if self._last_refresh_at > 0 and elapsed < REFRESH_COOLDOWN:
+            remaining = int(REFRESH_COOLDOWN - elapsed) + 1
+            return False, f"Please wait {remaining}s before refreshing again.", remaining
+
+        media_id = self._active_media_id
+        url = self._active_url
+        if media_id is None and not url:
+            return False, "No active media to refresh.", 0
+
+        self._refreshing = True
+        try:
+            if url and (key := self._canonical_key(url)):
+                self._failed_lookup_until.pop(key, None)
+
+            _LOGGER.api("Refreshing %s state for %s", self.mode.value, url or f"Media #{media_id}")
+            entry = (
+                await self._get_entry_by_id(media_id)
+                if media_id is not None
+                else await self._get_entry_by_url(url or "")
+            )
+            self._last_refresh_at = monotonic()
+
+            if not entry:
+                return False, "Media entry not found on tracker.", int(REFRESH_COOLDOWN)
+
+            resolved_id = entry["media_id"]
+            if url and (key := self._canonical_key(url)):
+                self._key_to_media_id[key] = resolved_id
+
+            is_rewatching: bool | None = (
+                entry["status"] in (ListStatus.REPEATING, ListStatus.COMPLETED)
+                if entry["in_list"] and entry["status"] is not None
+                else None
+            )
+            self._set_media_rewatching(resolved_id, is_rewatching)
+            self._set_active_media(resolved_id, is_rewatching, url)
+            return True, "Refreshed", int(REFRESH_COOLDOWN)
+        except Exception:
+            _LOGGER.debug("Failed to refresh tracker state.", exc_info=True)
+            return False, f"Failed to refresh from {self.mode.value}.", 0
+        finally:
+            self._refreshing = False
 
     def close(self) -> None:
         if self._refresh_task is not None:

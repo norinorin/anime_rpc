@@ -4,10 +4,15 @@ export function registerTrackerStore(Alpine) {
     mode: null,
     history: [],
     rewatching: null,
+    activeMediaId: null,
     trackerEs: null,
     error: "",
     historyOpen: true,
     undoingId: null,
+    refreshing: false,
+    refreshCooldownUntil: 0,
+    refreshRemaining: 0,
+    _refreshTimer: null,
 
     async initTracker() {
       try {
@@ -62,6 +67,49 @@ export function registerTrackerStore(Alpine) {
         this.error = "Failed to reach daemon";
       } finally {
         this.undoingId = null;
+      }
+    },
+
+    _syncRefreshCooldown() {
+      this.refreshRemaining = Math.max(
+        0,
+        Math.ceil((this.refreshCooldownUntil - Date.now()) / 1000),
+      );
+      if (this.refreshRemaining === 0 && this._refreshTimer !== null) {
+        clearInterval(this._refreshTimer);
+        this._refreshTimer = null;
+      }
+    },
+
+    _startRefreshCooldown(seconds) {
+      this.refreshCooldownUntil = Date.now() + seconds * 1000;
+      this._syncRefreshCooldown();
+      if (this.refreshRemaining > 0 && this._refreshTimer === null) {
+        this._refreshTimer = setInterval(() => this._syncRefreshCooldown(), 1000);
+      }
+    },
+
+    async refresh() {
+      if (this.refreshing || this.refreshRemaining > 0) return;
+
+      this.refreshing = true;
+      this.error = "";
+      try {
+        const res = await fetch("/tracker/refresh", { method: "POST" });
+        const data = await res.json();
+        if (data.retry_after > 0) {
+          this._startRefreshCooldown(data.retry_after);
+        }
+        if (!data.ok && data.retry_after === 0) {
+          this.error = data.message;
+        }
+      } catch {
+        this.error = "Failed to refresh tracker state.";
+      } finally {
+        this.refreshing = false;
+        if (this.error) {
+          this.historyOpen = true;
+        }
       }
     },
   });
