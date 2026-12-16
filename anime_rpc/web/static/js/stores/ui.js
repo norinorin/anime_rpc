@@ -5,6 +5,8 @@ export function registerUiStore(Alpine) {
     view: "config", // 'config' | 'search'
     isDesktop: window.innerWidth >= 768,
     now: Date.now(),
+    ctrlHeld: false,
+    shiftHeld: false,
     searchInputEl: null,
     titleInputEl: null,
 
@@ -15,6 +17,17 @@ export function registerUiStore(Alpine) {
 
       window.addEventListener("resize", () => {
         this.isDesktop = window.innerWidth >= 768;
+      });
+
+      const syncModifiers = (e) => {
+        this.ctrlHeld = e.ctrlKey || e.metaKey;
+        this.shiftHeld = e.shiftKey;
+      };
+      window.addEventListener("keydown", syncModifiers);
+      window.addEventListener("keyup", syncModifiers);
+      window.addEventListener("blur", () => {
+        this.ctrlHeld = false;
+        this.shiftHeld = false;
       });
     },
 
@@ -41,9 +54,8 @@ export function registerUiStore(Alpine) {
 
       if (!search.query) {
         const currentTitle = this.titleInputEl?.value || config.title;
-        search.query =
-          currentTitle ||
-          (daemon.activeFiledir ? cleanDirName(daemon.activeFiledir) : "");
+        search.query = currentTitle
+          || (daemon.activeFiledir ? cleanDirName(daemon.activeFiledir) : "");
       }
 
       if (!this.isDesktop && this.view !== "search") {

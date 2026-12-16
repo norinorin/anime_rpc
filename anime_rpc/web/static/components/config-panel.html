@@ -339,11 +339,11 @@
             ? '✔ Saved'
             : ($store.config.saveStatus === 'failed'
                 ? 'Failed to Save'
-                : ((shiftHeld || !$store.daemon.activePoller?.filedir) ? 'Save As…' : 'Save Changes'))"
+                : (($store.ui.shiftHeld || !$store.daemon.activePoller?.filedir) ? 'Save As…' : 'Save Changes'))"
         ></span>
         <kbd
           class="kbd-tooltip -top-8"
-          x-text="$utils.kbdText((shiftHeld && $store.daemon.activePoller?.filedir) ? 'Ctrl+Shift+S' : 'Ctrl+S')"
+          x-text="$utils.kbdText(($store.ui.shiftHeld && $store.daemon.activePoller?.filedir) ? 'Ctrl+Shift+S' : 'Ctrl+S')"
         ></kbd>
       </button>
 
@@ -369,7 +369,7 @@
           if ($store.config.saveStatus === 'saved' && $store.config.lastSavedDir) {
             return $store.config.lastSavedDir;
           }
-          if (shiftHeld) return null;
+          if ($store.ui.shiftHeld) return null;
           return $store.daemon.activePoller?.filedir || null;
         },
         get targetLabel() {
