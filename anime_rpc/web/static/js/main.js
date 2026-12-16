@@ -1,13 +1,14 @@
 import Alpine from "../vendor/alpine.esm.js";
-import { registerUtilsMagic } from "./utils.js";
-import { registerUiStore } from "./stores/ui.js";
-import { registerDaemonStore } from "./stores/daemon.js";
-import { registerConfigStore } from "./stores/config.js";
-import { registerSearchStore } from "./stores/search.js";
-import { registerTrackerStore } from "./stores/tracker.js";
 import { registerConfigPanel } from "./components/config-panel.js";
 import { registerSearchPanel } from "./components/search-panel.js";
+import { registerUrlField } from "./components/url-field.js";
 import { bindKeyboardShortcuts } from "./shortcuts.js";
+import { registerConfigStore } from "./stores/config.js";
+import { registerDaemonStore } from "./stores/daemon.js";
+import { registerSearchStore } from "./stores/search.js";
+import { registerTrackerStore } from "./stores/tracker.js";
+import { registerUiStore } from "./stores/ui.js";
+import { registerUtilsMagic } from "./utils.js";
 
 registerUtilsMagic(Alpine);
 registerUiStore(Alpine);
@@ -17,6 +18,7 @@ registerSearchStore(Alpine);
 registerTrackerStore(Alpine);
 registerConfigPanel(Alpine);
 registerSearchPanel(Alpine);
+registerUrlField(Alpine);
 
 window.Alpine = Alpine;
 Alpine.start();

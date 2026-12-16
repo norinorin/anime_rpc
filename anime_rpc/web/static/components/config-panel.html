@@ -142,16 +142,21 @@
       />
     </div>
 
-    <div class="flex flex-col gap-1">
-      <div class="flex items-center justify-start gap-1">
-        <label class="text-xs text-content-muted leading-none">Media URL</label>
+    <div x-data="urlField('url')" class="flex flex-col gap-1">
+      <div class="flex items-center justify-start">
         <button
-          x-show="$store.config.url"
-          @click="$utils.openUrl($store.config.url)"
-          class="relative group text-content-muted hover:text-brand-blue inline-flex items-center justify-center"
+          type="button"
+          @click="open()"
+          :disabled="!value"
+          class="relative group inline-flex items-center gap-1 text-xs text-content-muted leading-none transition-colors"
+          :class="{ 'hover:text-brand-blue hover:underline cursor-pointer': value }"
         >
-          <svg class="w-3.5 h-3.5 block"><use href="#icon-open-in-new" /></svg>
+          <span>Media URL</span>
+          <svg x-show="value" class="w-3.5 h-3.5 block">
+            <use href="#icon-open-in-new" />
+          </svg>
           <kbd
+            x-show="value"
             class="kbd-tooltip -bottom-8"
             x-text="$utils.kbdText('Ctrl+O')"
           ></kbd>
@@ -162,9 +167,12 @@
       >
         <input
           type="text"
-          x-model="$store.config.url"
+          x-model="value"
+          @click="handleInputClick($event)"
+          @auxclick.middle.prevent="handleMiddleClick()"
           placeholder="URL..."
           class="rpc-input border-none flex-1"
+          :class="{ 'hover:text-brand-blue hover:underline hover:cursor-pointer': isLinkActive }"
         />
         <button
           @click="$store.ui.focusSearch()"
@@ -179,13 +187,29 @@
       </div>
     </div>
 
-    <div class="flex flex-col gap-1">
-      <label class="text-xs text-content-muted">Image URL</label>
+    <div x-data="urlField('image_url')" class="flex flex-col gap-1">
+      <div class="flex items-center justify-start">
+        <button
+          type="button"
+          @click="open()"
+          :disabled="!value"
+          class="inline-flex items-center gap-1 text-xs text-content-muted leading-none transition-colors"
+          :class="{ 'hover:text-brand-blue hover:underline cursor-pointer': value }"
+        >
+          <span>Image URL</span>
+          <svg x-show="value" class="w-3.5 h-3.5 block">
+            <use href="#icon-open-in-new" />
+          </svg>
+        </button>
+      </div>
       <input
         type="text"
-        x-model="$store.config.image_url"
+        x-model="value"
+        @click="handleInputClick($event)"
+        @auxclick.middle.prevent="handleMiddleClick()"
         placeholder="URL..."
         class="rpc-input"
+        :class="{ 'hover:text-brand-blue hover:underline hover:cursor-pointer': isLinkActive }"
       />
     </div>
 
