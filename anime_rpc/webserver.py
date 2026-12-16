@@ -1,11 +1,8 @@
 from __future__ import annotations
 
 import asyncio
-import importlib.resources
 import json
-import mimetypes
 import os
-import re
 import shutil
 import sys
 from collections.abc import Callable
@@ -15,13 +12,13 @@ from typing import TYPE_CHECKING, Any, cast
 import aiohttp_cors
 from aiohttp.web_response import json_response
 
-from anime_rpc import __name__
 from anime_rpc.cli import CLI_ARGS
 from anime_rpc.config import Config, parse_rpc_config
 from anime_rpc.io import awrite_text
 from anime_rpc.pollers import PollerStatus
 from anime_rpc.trackers.base_tracker import BaseTracker, TrackerStatus
 from anime_rpc.ux import get_logger
+from anime_rpc.web.assets import STATIC_MIME_TYPES, get_static_path, render_html
 
 if TYPE_CHECKING:
     from collections.abc import Coroutine
@@ -43,17 +40,6 @@ from anime_rpc.states import State, WatchingState
 
 PORT = 56727
 _LOGGER = get_logger("webserver")
-_INCLUDE_RE = re.compile(r"<!--\s*@include\s+([^\s>]+?)\s*-->")
-_STATIC_MIME_TYPES: dict[str, str] = {
-    ".js": "text/javascript; charset=utf-8",
-    ".mjs": "text/javascript; charset=utf-8",
-    ".css": "text/css; charset=utf-8",
-    ".svg": "image/svg+xml",
-    ".json": "application/json; charset=utf-8",
-}
-
-for _ext, _mime in _STATIC_MIME_TYPES.items():
-    mimetypes.add_type(_mime.split(";")[0], _ext)
 
 
 def _build_picker_cmd() -> list[str]:
@@ -277,40 +263,6 @@ async def tracker_refresh_handler(request: Request) -> Response:
     return json_response({"ok": ok, "message": message, "retry_after": retry_after})
 
 
-def get_static_path() -> Path:
-    try:
-        return Path(str(importlib.resources.files(__name__))) / "web" / "static"
-    except Exception:
-        return Path(__file__).parent / "web" / "static"
-
-
-def render_html(
-    entry_rel_path: str = "index.html",
-    static_dir: Path | None = None,
-) -> str:
-    root_dir = (static_dir or get_static_path()).resolve()
-
-    def _resolve_and_render(rel_path: str, seen: frozenset[Path]) -> str:
-        target = (root_dir / rel_path).resolve()
-        if not target.is_relative_to(root_dir):
-            raise ValueError(f"Path traversal blocked in @include: {rel_path!r}")
-        if target in seen:
-            raise ValueError(f"Circular @include detected: {target}")
-        if not target.is_file():
-            raise FileNotFoundError(f"Included partial not found: {rel_path!r}")
-
-        next_seen = seen | {target}
-        content = target.read_text(encoding="utf-8")
-
-        def _replace(match: re.Match[str]) -> str:
-            include_target = match.group(1)
-            return _resolve_and_render(include_target, next_seen)
-
-        return _INCLUDE_RE.sub(_replace, content)
-
-    return _resolve_and_render(entry_rel_path, frozenset())
-
-
 async def index_handler(request: Request) -> Response:
     static_dir: Path = request.app["static_dir"]
     try:
@@ -396,7 +348,7 @@ async def _ensure_static_mime_types(
     if not request.path.startswith("/static/"):
         return
     suffix = Path(request.path).suffix.lower()
-    if mime := _STATIC_MIME_TYPES.get(suffix):
+    if mime := STATIC_MIME_TYPES.get(suffix):
         response.headers["Content-Type"] = mime
 
 

@@ -2,6 +2,8 @@
 # type: ignore
 import argparse
 import json
+import mimetypes
+import sys
 import threading
 import time
 import urllib.request
@@ -10,6 +12,10 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from anime_rpc.web.assets import STATIC_MIME_TYPES, render_html
 
 NOW_MS = int(time.time() * 1000)
 
@@ -77,6 +83,7 @@ def build_mocks():
         "enabled": True,
         "mode": "anilist",
         "rewatching": False,
+        "activeMediaId": 182255,
         "history": [
             {
                 "id": "evt-4",
@@ -161,7 +168,7 @@ def build_mocks():
     return pollers, rpc, tracker, search
 
 
-def make_handler(html_bytes: bytes, mocks: tuple, stop_event: threading.Event):
+def make_handler(html_bytes: bytes, static_dir: Path, mocks: tuple, stop_event: threading.Event):
     pollers, rpc, tracker, search = mocks
 
     class MockHandler(BaseHTTPRequestHandler):
@@ -189,6 +196,24 @@ def make_handler(html_bytes: bytes, mocks: tuple, stop_event: threading.Event):
             except (BrokenPipeError, ConnectionResetError):
                 pass
 
+        def _send_static(self, rel_path: str):
+            target = (static_dir / rel_path).resolve()
+            if not target.is_relative_to(static_dir) or not target.is_file():
+                self.send_error(404)
+                return
+
+            content_type = (
+                STATIC_MIME_TYPES.get(target.suffix.lower())
+                or mimetypes.guess_type(target.name)[0]
+                or "application/octet-stream"
+            )
+            data = target.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
         def do_GET(self):
             path = urlparse(self.path).path
             if path == "/":
@@ -197,6 +222,8 @@ def make_handler(html_bytes: bytes, mocks: tuple, stop_event: threading.Event):
                 self.send_header("Content-Length", str(len(html_bytes)))
                 self.end_headers()
                 self.wfile.write(html_bytes)
+            elif path.startswith("/static/"):
+                self._send_static(path.removeprefix("/static/"))
             elif path == "/pollers/events":
                 self._send_sse(pollers)
             elif path == "/tracker/events":
@@ -247,10 +274,13 @@ def main():
     parser.add_argument("--out", type=Path, default=Path("ui.png"))
     args = parser.parse_args()
 
+    static_dir = args.html.parent.resolve()
+    rendered_html = render_html(args.html.name, static_dir=static_dir).encode("utf-8")
+
     mocks = build_mocks()
     stop_event = threading.Event()
     server = ThreadingHTTPServer(
-        ("127.0.0.1", 0), make_handler(args.html.read_bytes(), mocks, stop_event)
+        ("127.0.0.1", 0), make_handler(rendered_html, static_dir, mocks, stop_event)
     )
     port = server.server_address[1]
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -262,6 +292,17 @@ def main():
                 viewport={"width": 1220, "height": 1240},
                 device_scale_factor=0.9,
             )
+            page.on("pageerror", lambda err: print("PAGEERROR:", err))
+            page.on(
+                "console",
+                lambda msg: print("CONSOLE:", msg.type, msg.text) if msg.type == "error" else None,
+            )
+            page.on(
+                "response",
+                lambda res: print("404:", res.url) if res.status == 404 else None,
+            )
+
+            page.set_default_timeout(3000)
             page.goto(f"http://127.0.0.1:{port}/", wait_until="networkidle")
 
             page.keyboard.press("Alt+p")
