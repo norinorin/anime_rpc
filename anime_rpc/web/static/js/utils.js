@@ -67,6 +67,27 @@ export function formatStatus(status) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+export function getRewatchCount(entry) {
+  const prevRepeat = entry.prev_repeat ?? 0;
+  const newRepeat = entry.new_repeat ?? 0;
+
+  if (newRepeat > prevRepeat) return newRepeat;
+  if (entry.new_status === "REPEATING") return newRepeat + 1;
+  return null;
+}
+
+export function formatRewatch(entry) {
+  const count = getRewatchCount(entry);
+  return count ? `Rewatch #${count}` : null;
+}
+
+export function formatMobileTrackerStatus(entry) {
+  if (entry.new_status === "REPEATING") {
+    return `Rewatching #${getRewatchCount(entry)}`;
+  }
+  return formatTrackerStatus(entry.new_status);
+}
+
 export function getStatusColor(status, isHovered) {
   if (isHovered) return "text-white";
 
@@ -160,6 +181,9 @@ export const utils = {
   trackerStatusBadgeClass,
   getScoreColor,
   formatStatus,
+  getRewatchCount,
+  formatRewatch,
+  formatMobileTrackerStatus,
   getStatusColor,
   applyEpisodeOffset,
   cleanDirName,

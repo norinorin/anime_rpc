@@ -74,6 +74,12 @@
                 <use href="#icon-open-in-new" />
               </svg>
             </button>
+
+            <span
+              x-show="$utils.formatRewatch(entry)"
+              x-text="$utils.formatRewatch(entry)"
+              class="hidden md:inline text-[11px] text-content-muted whitespace-nowrap flex-shrink-0"
+            ></span>
           </div>
 
           <div
@@ -89,8 +95,16 @@
             <span>•</span>
             <span
               :class="entry.new_status === 'COMPLETED' ? 'text-status-success' : ''"
-              x-text="$utils.formatTrackerStatus(entry.new_status)"
+              x-text="$utils.formatMobileTrackerStatus(entry)"
             ></span>
+            <template
+              x-if="entry.new_status !== 'REPEATING' && $utils.formatRewatch(entry)"
+            >
+              <span class="contents">
+                <span>•</span>
+                <span x-text="$utils.formatRewatch(entry)"></span>
+              </span>
+            </template>
             <span>•</span>
             <span
               x-text="$utils.formatTimeAgo(entry.timestamp, $store.ui.now)"
