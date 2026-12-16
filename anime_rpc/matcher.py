@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import mimetypes
 import re
 from itertools import pairwise
@@ -9,8 +8,9 @@ from pathlib import Path
 from typing import TypeAlias, TypedDict
 
 from anime_rpc.io import WriteMode, background_write_text
+from anime_rpc.ux import get_logger
 
-_LOGGER = logging.getLogger("automatic_matcher")
+_LOGGER = get_logger("automatic_matcher")
 
 EP = "%ep%"
 MIN_N_SEQUENCE = 2

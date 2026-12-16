@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-import logging
 from enum import IntEnum
 from typing import TYPE_CHECKING, Literal, TypedDict
+
+from anime_rpc.ux import get_logger
 
 if TYPE_CHECKING:
     from typing import Generator  # noqa: UP035
 
-_LOGGER = logging.getLogger("states")
+_LOGGER = get_logger("states")
 
 
 class WatchingState(IntEnum):

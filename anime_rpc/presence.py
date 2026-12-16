@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import time
 from asyncio import Future
 from enum import Flag, IntEnum, auto
@@ -12,6 +11,7 @@ from anime_rpc.cli import CLI_ARGS
 from anime_rpc.formatting import ms2timestamp, quote
 from anime_rpc.social_sdk import DEFAULT_ANIME_APPLICATION_ID, Discord
 from anime_rpc.states import State, WatchingState, compare_states
+from anime_rpc.ux import get_logger
 
 ASSETS = {
     "PLAYING": "https://raw.githubusercontent.com/norinorin/anime_rpc/refs/heads/main/assets/play.png?raw=true",
@@ -25,7 +25,7 @@ CHAR_LIMITS = {
     "button_label": 32,
     "button_url": 512,
 }
-_LOGGER = logging.getLogger("presence")
+_LOGGER = get_logger("presence")
 
 UTF8_CONT_MASK = 0xC0
 UTF8_CONT_VALUE = 0x80
@@ -211,13 +211,8 @@ class Presence:
         if not state:
             return self._clear(last_state)
 
-        if not all(
-            k in state
-            for k in ("title", "episode", "position", "duration", "rewatching")
-        ):
-            _LOGGER.warning(
-                "Invalid state provided, missing required keys, ignoring..."
-            )
+        if not all(k in state for k in ("title", "episode", "position", "duration", "rewatching")):
+            _LOGGER.warning("Invalid state provided, missing required keys, ignoring...")
             return last_state
 
         # still gotta keep this for typecheckers
@@ -286,16 +281,13 @@ class Presence:
                 # to trick it into thinking it's not an identical payload.
                 assert isinstance(kwargs.get("small_text"), str)
                 self._append_space ^= 1
-                kwargs["small_text"] = (
-                    kwargs["small_text"].rstrip() + " " * self._append_space
-                )
+                kwargs["small_text"] = kwargs["small_text"].rstrip() + " " * self._append_space
 
         _LOGGER.debug("Updating presence with kwargs: %s", kwargs)
         _LOGGER.debug(
             "Setting presence to [%s] %s @ %s",
             watching_state.name,
-            f"{state['title']}"
-            + f" E{state['episode']}" * (not state_opts["is_movie"]),
+            f"{state['title']}" + f" E{state['episode']}" * (not state_opts["is_movie"]),
             ms2timestamp(state["position"]),
         )
 
@@ -309,8 +301,7 @@ class Presence:
             _LOGGER.info(
                 "Presence set to [%s] %s @ %s",
                 watching_state.name,
-                f"{state['title']}"
-                + f" E{state['episode']}" * (not state_opts["is_movie"]),
+                f"{state['title']}" + f" E{state['episode']}" * (not state_opts["is_movie"]),
                 ms2timestamp(state["position"]),
             )
 

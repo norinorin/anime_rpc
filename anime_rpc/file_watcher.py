@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import logging
 import sys
 import threading
 from asyncio import Queue as AsyncQueue
@@ -18,7 +17,9 @@ from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 from watchdog.observers.api import ObservedWatch
 
-_LOGGER = logging.getLogger("file_watcher")
+from anime_rpc.ux import get_logger
+
+_LOGGER = get_logger("file_watcher")
 DEBOUNCE_SECONDS = 1
 
 T = TypeVar("T")
@@ -92,9 +93,7 @@ class EventHandler(FileSystemEventHandler):
                 if event is Empty():
                     continue
 
-                if not (
-                    subscriptions := self.file_watcher_manager.subscriptions[file_path]
-                ):
+                if not (subscriptions := self.file_watcher_manager.subscriptions[file_path]):
                     _LOGGER.warning(
                         "Received an event with no subscriptions: %s",
                         file_path,
@@ -139,9 +138,7 @@ class EventHandler(FileSystemEventHandler):
                 src_path,
                 event.event_type,
             )
-            _LOGGER.debug(
-                "Current subscriptions: %s", self.file_watcher_manager.subscriptions
-            )
+            _LOGGER.debug("Current subscriptions: %s", self.file_watcher_manager.subscriptions)
             return
 
         _LOGGER.debug("Received an event for file %s (%s)", src_path, event.event_type)
@@ -150,10 +147,7 @@ class EventHandler(FileSystemEventHandler):
             self.parser_queues[src_path].put(MODIFIED)
             return
 
-        if (
-            event.event_type == MOVED
-            and dest_path in self.file_watcher_manager.subscriptions
-        ):
+        if event.event_type == MOVED and dest_path in self.file_watcher_manager.subscriptions:
             self.parser_queues[dest_path].put(MODIFIED)
             return
 
@@ -222,9 +216,7 @@ class FileWatcherManager:
             subscription := Subscription(
                 file_path,
                 parser,
-                self.observer.schedule(
-                    self.event_handler, str(file_path.parent), recursive=False
-                ),
+                self.observer.schedule(self.event_handler, str(file_path.parent), recursive=False),
             )
         )
         # dispatch a fake event to trigger the intial parse
@@ -237,8 +229,6 @@ class FileWatcherManager:
         _LOGGER.debug("Unsubscribing %s", file_path)
         self.subscriptions[file_path].discard(subscription)
         if not self.subscriptions[file_path]:
-            _LOGGER.debug(
-                "No watchers left for %s, removing set...", subscription.observed.path
-            )
+            _LOGGER.debug("No watchers left for %s, removing set...", subscription.observed.path)
             self.subscriptions.pop(file_path, None)
             self.event_handler.parser_queues.pop(file_path, None)

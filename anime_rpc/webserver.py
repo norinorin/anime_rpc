@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import importlib.resources
 import json
-import logging
 import mimetypes
 import re
 from collections.abc import Callable
@@ -19,6 +18,7 @@ from anime_rpc.config import Config, parse_rpc_config
 from anime_rpc.io import awrite_text
 from anime_rpc.pollers import PollerStatus
 from anime_rpc.trackers.base_tracker import BaseTracker, TrackerStatus
+from anime_rpc.ux import get_logger
 
 if TYPE_CHECKING:
     from collections.abc import Coroutine
@@ -39,7 +39,7 @@ from anime_rpc.metadata_providers import BaseMetadataProvider
 from anime_rpc.states import State, WatchingState
 
 PORT = 56727
-_LOGGER = logging.getLogger("webserver")
+_LOGGER = get_logger("webserver")
 _INCLUDE_RE = re.compile(r"<!--\s*@include\s+([^\s>]+?)\s*-->")
 _STATIC_MIME_TYPES: dict[str, str] = {
     ".js": "text/javascript; charset=utf-8",

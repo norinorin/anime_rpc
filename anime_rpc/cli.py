@@ -1,12 +1,12 @@
 import argparse
-import logging
 import shlex
 
 from anime_rpc import __name__, __version__
 from anime_rpc.pollers import BasePoller
 from anime_rpc.trackers.base_tracker import TrackerMode, get_tracker_token
+from anime_rpc.ux import get_logger
 
-_LOGGER = logging.getLogger("cli")
+_LOGGER = get_logger("cli")
 _MINIMUM_INTERVAL = 5
 
 

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import getpass
-import logging
 import os
 from http import HTTPStatus
 from time import time
@@ -18,8 +17,9 @@ from anime_rpc.trackers.base_tracker import (
     TrackerMode,
     save_tracker_token,
 )
+from anime_rpc.ux import get_logger
 
-_LOGGER = logging.getLogger("tracker.anilist")
+_LOGGER = get_logger("tracker.anilist")
 DEFAULT_ANILIST_CLIENT_ID = 60004
 
 
@@ -202,6 +202,7 @@ class AniListTracker(BaseTracker):
         if self._viewer is not None and self._viewer[0] == self._token:
             return self._viewer[1]
 
+        _LOGGER.api("Fetching AniList viewer ID")
         query = "query { Viewer { id } }"
         data = await self._graphql(query, {})
         viewer = (data or {}).get("Viewer")
@@ -217,6 +218,7 @@ class AniListTracker(BaseTracker):
             if user_id is None:
                 return
 
+            _LOGGER.api("Fetching recent AniList activities for %s", target["title"])
             query = """
             query ($userId: Int!, $mediaId: Int!) {
                 Page(perPage: 5) {

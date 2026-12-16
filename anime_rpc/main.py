@@ -1,6 +1,5 @@
 import asyncio
 import errno
-import logging
 import signal
 import sys
 from collections.abc import Awaitable, Callable, Coroutine
@@ -29,14 +28,14 @@ from anime_rpc.social_sdk import Discord
 from anime_rpc.states import State, get_states_logger, validate_state
 from anime_rpc.timer import Timer
 from anime_rpc.trackers.base_tracker import BaseTracker, delete_tracker_token
-from anime_rpc.ux import init_logging
+from anime_rpc.ux import get_logger, init_logging
 from anime_rpc.webserver import PORT, get_app, start_app
 
 # fetch vars every 1 second
 POLLING_INTERVAL = 1.0
 REQUEST_TIMEOUT = 10.0
 
-_LOGGER = logging.getLogger("main")
+_LOGGER = get_logger("main")
 
 
 async def poll_player(

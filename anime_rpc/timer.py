@@ -1,4 +1,3 @@
-import logging
 from math import ceil
 from time import perf_counter
 
@@ -6,8 +5,9 @@ from anime_rpc.cli import CLI_ARGS
 from anime_rpc.formatting import ms2timestamp
 from anime_rpc.presence import UpdateFlag
 from anime_rpc.states import State, WatchingState
+from anime_rpc.ux import get_logger
 
-_LOGGER = logging.getLogger("timer")
+_LOGGER = get_logger("timer")
 
 TIME_DISCREPANCY_TOLERANCE_MS = 3_000
 
@@ -49,9 +49,7 @@ class Timer:
 
         return flags
 
-    def _check_time_discrepancy(
-        self, now: float, flags: UpdateFlag, state: State
-    ) -> UpdateFlag:
+    def _check_time_discrepancy(self, now: float, flags: UpdateFlag, state: State) -> UpdateFlag:
         elapsed_sys_ms = (now - self._last_sys_time) * 1_000
         self._last_sys_time = now
 
@@ -66,28 +64,18 @@ class Timer:
         elapsed_video_ms = pos - self._last_pos
         time_discrepancy = elapsed_video_ms - elapsed_sys_ms
 
-        if (
-            abs(time_discrepancy) > TIME_DISCREPANCY_TOLERANCE_MS
-            or elapsed_video_ms < 0
-        ):
-            _LOGGER.info(
-                "Seeking from %s to %s", ms2timestamp(self._last_pos), ms2timestamp(pos)
-            )
+        if abs(time_discrepancy) > TIME_DISCREPANCY_TOLERANCE_MS or elapsed_video_ms < 0:
+            _LOGGER.info("Seeking from %s to %s", ms2timestamp(self._last_pos), ms2timestamp(pos))
             flags |= UpdateFlag.SEEKING
             self._drift_accumulator = 0.0
-        elif (
-            state.get("watching_state", WatchingState.NOT_AVAILABLE)
-            == WatchingState.PLAYING
-        ):
+        elif state.get("watching_state", WatchingState.NOT_AVAILABLE) == WatchingState.PLAYING:
             self._drift_accumulator += time_discrepancy
             observed_speed = elapsed_video_ms / max(elapsed_sys_ms, 1.0)
             # scale time discrepancy tolerance with playback speed rate
             dynamic_tolerance = TIME_DISCREPANCY_TOLERANCE_MS * max(1.0, observed_speed)
 
             if abs(self._drift_accumulator) > dynamic_tolerance:
-                _LOGGER.info(
-                    "Speed drift detected (~%.2fx). Resyncing...", observed_speed
-                )
+                _LOGGER.info("Speed drift detected (~%.2fx). Resyncing...", observed_speed)
                 flags |= UpdateFlag.SPED_UP
                 self._drift_accumulator = 0.0
 

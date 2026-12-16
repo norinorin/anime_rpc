@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-import logging
 from io import TextIOWrapper
 from typing import TypedDict
 
-_LOGGER = logging.getLogger("config")
+from anime_rpc.ux import get_logger
+
+_LOGGER = get_logger("config")
 
 
 class Config(TypedDict):

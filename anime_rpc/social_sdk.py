@@ -1,4 +1,3 @@
-import logging
 import re
 import sys
 import threading
@@ -14,6 +13,7 @@ import keyring
 
 from anime_rpc import __name__ as SERVICE_NAME
 from anime_rpc.cli import CLI_ARGS
+from anime_rpc.ux import get_logger
 
 DEFAULT_ANIME_APPLICATION_ID = 1088900742523392133
 GENERIC_STREAM_APPLICATION_ID = 1337621628179316848
@@ -43,7 +43,7 @@ def strip_preprocessor_directives(header_text: str) -> str:
     return header_text
 
 
-_LOGGER = logging.getLogger("social_sdk")
+_LOGGER = get_logger("social_sdk")
 INCLUDE_PATH = files(SERVICE_NAME) / "include"
 LIB_PATH = files(SERVICE_NAME) / "lib"
 LIB_NAME = (

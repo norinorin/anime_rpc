@@ -3,14 +3,23 @@ import os
 import re
 import shutil
 import sys
-from typing import TextIO, TypeAlias
+from typing import Any, TextIO, TypeAlias
 
 import coloredlogs
 
-from anime_rpc.cli import CLI_ARGS
-
 RawFormattedRecord: TypeAlias = tuple[int, str]
 ANSI_ESCAPE = re.compile(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
+API_LOG_LEVEL = 25
+
+
+class Logger(logging.LoggerAdapter[logging.Logger]):
+    def api(self, msg: object, *args: object, **kwargs: Any) -> None:
+        kwargs.setdefault("stacklevel", 2)
+        self.log(API_LOG_LEVEL, msg, *args, **kwargs)
+
+
+def get_logger(name: str) -> Logger:
+    return Logger(logging.getLogger(name))
 
 
 class GroupedStreamHandler(logging.StreamHandler[TextIO]):
@@ -70,11 +79,18 @@ class GroupedStreamHandler(logging.StreamHandler[TextIO]):
 
 
 def init_logging():
+    from anime_rpc.cli import CLI_ARGS
+
     logging.getLogger("watchdog").setLevel(logging.WARNING)
+    logging.addLevelName(API_LOG_LEVEL, "API")
 
     level = "DEBUG" if CLI_ARGS.verbose else os.getenv("ANIME_RPC_LOG_LEVEL", "INFO").upper()
+    level_styles: dict[str, dict[str, str | bool]] = {
+        **coloredlogs.DEFAULT_LEVEL_STYLES,
+        "api": {"color": "magenta"},
+    }
 
-    coloredlogs.install(level=level)  # type: ignore[reportUnknownMemberType]
+    coloredlogs.install(level=level, level_styles=level_styles)  # type: ignore[reportUnknownMemberType]
 
     root_logger = logging.getLogger()
     if root_logger.handlers:

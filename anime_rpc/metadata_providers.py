@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
 import pprint
 import re
 from abc import ABC, abstractmethod
@@ -28,13 +27,14 @@ from bs4 import BeautifulSoup
 from anime_rpc.cache import METADATA_CACHE_DIR, METADATA_CACHE_TTL_MS
 from anime_rpc.file_watcher import FileWatcherManager, Subscription
 from anime_rpc.io import awrite_text
+from anime_rpc.ux import get_logger
 
 if TYPE_CHECKING:
     import aiohttp
 
     from anime_rpc.states import State
 
-_LOGGER = logging.getLogger("metadata_provider")
+_LOGGER = get_logger("metadata_provider")
 T = TypeVar("T")
 
 
@@ -293,7 +293,7 @@ class _CachingMetadataProvider(BaseMetadataProvider):
             if (cached := self._last_queried) is not None and not self._is_expired(cached):
                 return cached
 
-        _LOGGER.info("[API CALL] Fetching metadata from %s", url)
+        _LOGGER.api("Fetching metadata from %s", url)
         metadata = await self._fetch_metadata(id_, url)
 
         # fetching fails, serve stale data anyway
@@ -328,7 +328,7 @@ class _CachingMetadataProvider(BaseMetadataProvider):
             _LOGGER.info("Episode %s seems to be a new episode, updating cache", episode)
 
         # time to hit the api
-        _LOGGER.info("[API CALL] Fetching episodes for %s", url)
+        _LOGGER.api("Fetching episodes for %s", url)
         assert "id" in metadata
         new_episodes = await self._fetch_episodes(metadata["id"], url, episode, metadata)
         # this marks the episode as invalid if it

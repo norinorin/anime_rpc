@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
 import os
 from abc import ABC, abstractmethod
 from contextlib import suppress
@@ -20,8 +19,9 @@ from anime_rpc import __name__ as SERVICE_NAME
 from anime_rpc.cache import TRACKER_CACHE_DIR
 from anime_rpc.io import background_write_text, write_text
 from anime_rpc.states import State, WatchingState
+from anime_rpc.ux import get_logger
 
-_LOGGER = logging.getLogger("tracker")
+_LOGGER = get_logger("tracker")
 MAX_HISTORY_ENTRIES = 50
 NEGATIVE_LOOKUP_TTL = 120.0  # seconds
 REWATCHING_CACHE_TTL = 60.0  # seconds
@@ -330,6 +330,7 @@ class BaseTracker(ABC):
             self._in_flight.discard(flight_key)
 
     async def _sync_episode(self, state: State, url: str, key: str, episode: int) -> None:
+        _LOGGER.api("Fetching %s entry for %s", self.mode.value, url)
         entry = await self._get_entry_by_url(url)
         if not entry:
             self._failed_lookup_until[key] = monotonic() + NEGATIVE_LOOKUP_TTL
@@ -372,14 +373,14 @@ class BaseTracker(ABC):
         else:
             next_status = ListStatus.CURRENT
 
+        _LOGGER.api(
+            "Updating %s: %s -> Ep %d (%s)...",
+            self.mode.value,
+            state.get("title", media_id),
+            episode,
+            next_status.value,
+        )
         if await self._update_entry(media_id, episode, next_status, next_repeat):
-            _LOGGER.info(
-                "Updated %s: %s -> Ep %d (%s)",
-                self.mode.value,
-                state.get("title", media_id),
-                episode,
-                next_status.value,
-            )
             self._processed.add(processed_key)
             self._record_history(
                 HistoryEntry(
@@ -432,6 +433,7 @@ class BaseTracker(ABC):
                     f"(Ep {latest_for_media['new_progress']}) exists.",
                 )
 
+            _LOGGER.api("Verifying %s entry for %s", self.mode.value, target["title"])
             remote = await self._get_entry_by_id(target["media_id"])
             if not remote or not remote["in_list"]:
                 return False, "Entry no longer exists on tracker."
@@ -444,14 +446,29 @@ class BaseTracker(ABC):
                 )
 
             if not target["was_in_list"]:
+                _LOGGER.api(
+                    "Deleting %s list entry for %s",
+                    self.mode.value,
+                    target["title"],
+                )
                 ok = await self._delete_entry(remote)
             else:
+                reverted_status = (
+                    ListStatus(target["prev_status"])
+                    if target["prev_status"] is not None
+                    else ListStatus.CURRENT
+                )
+                _LOGGER.api(
+                    "Reverting %s: %s -> Ep %d (%s)",
+                    self.mode.value,
+                    target["title"],
+                    target["prev_progress"],
+                    reverted_status.value,
+                )
                 ok = await self._update_entry(
                     target["media_id"],
                     target["prev_progress"],
-                    ListStatus(target["prev_status"])
-                    if target["prev_status"] is not None
-                    else ListStatus.CURRENT,
+                    reverted_status,
                     target["prev_repeat"],
                 )
 
@@ -520,6 +537,7 @@ class BaseTracker(ABC):
 
         try:
             media_id = self._key_to_media_id.get(key)
+            _LOGGER.api("Checking rewatching state for %s", url)
             entry = (
                 await self._get_entry_by_id(media_id)
                 if media_id is not None
