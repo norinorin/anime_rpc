@@ -320,24 +320,42 @@ def main():
             page.add_style_tag(
                 content="""
                 html, body { background: transparent !important; }
-                .marquee-track,
-                .card-active .marquee-track,
-                .group:hover .marquee-track {
-                  width: 100% !important;
-                  animation: none !important;
-                  transform: none !important;
+                body > div:first-of-type {
+                    position: relative !important;
+                    border-radius: 20px !important;
+                    clip-path: inset(0 round 20px) !important;
+                    overflow: hidden !important;
+                    border: 1px solid rgba(255, 255, 255, 0.08) !important;
                 }
-                .marquee-item,
-                .card-active .marquee-item,
-                .group:hover .marquee-item {
-                  overflow: hidden !important;
-                  text-overflow: ellipsis !important;
-                  width: 100% !important;
+                :has(> .marquee-item) {
+                    display: block !important;
+                    width: 100% !important;
+                    animation: none !important;
+                    transform: none !important;
+                    mask-image: none !important;
+                    -webkit-mask-image: none !important;
                 }
-                .marquee-duplicate,
-                .card-active .marquee-duplicate,
-                .group:hover .marquee-duplicate {
-                  display: none !important;
+                .rpc-card [class*="max-w-"]:has(.marquee-item) {
+                    display: block !important;
+                    flex: 1 1 0% !important;
+                    min-width: 0 !important;
+                    width: auto !important;
+                    max-width: none !important;
+                    margin-left: 1rem !important;
+                    mask-image: none !important;
+                    -webkit-mask-image: none !important;
+                }
+                .marquee-item {
+                    display: block !important;
+                    white-space: nowrap !important;
+                    overflow: hidden !important;
+                    text-overflow: ellipsis !important;
+                    text-align: right !important;
+                    padding-right: 0 !important;
+                    width: 100% !important;
+                }
+                :has(> .marquee-item) > :not(.marquee-item:first-of-type) {
+                    display: none !important;
                 }
                 """
             )
