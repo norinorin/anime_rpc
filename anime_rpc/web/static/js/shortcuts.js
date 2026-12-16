@@ -75,6 +75,19 @@ export function bindKeyboardShortcuts(Alpine) {
       return;
     }
 
+    if (e.altKey && !isCmdOrCtrl) {
+      if (e.code === "Minus" || e.key === "-" || e.key === "_") {
+        e.preventDefault();
+        config.stepEpisodeOffset(-1);
+        return;
+      }
+      if (e.code === "Equal" || e.key === "=" || e.key === "+") {
+        e.preventDefault();
+        config.stepEpisodeOffset(1);
+        return;
+      }
+    }
+
     const count = search.results.length;
     if (count > 0) {
       const cols = ui.isDesktop ? 2 : 1;

@@ -297,10 +297,14 @@
         <button
           type="button"
           @click="$store.config.stepEpisodeOffset(-1)"
-          class="rpc-stepper-btn"
+          class="rpc-stepper-btn relative group"
           aria-label="Decrease episode offset"
         >
           −
+          <kbd
+            class="kbd-tooltip -top-8"
+            x-text="$utils.kbdText('Alt+-')"
+          ></kbd>
         </button>
         <input
           type="number"
@@ -313,9 +317,13 @@
           type="button"
           @click="$store.config.stepEpisodeOffset(1)"
           class="rpc-stepper-btn"
-          aria-label="Increase episode offset"
+          aria-label="Increase episode offset relative group"
         >
           +
+          <kbd
+            class="kbd-tooltip -top-8"
+            x-text="$utils.kbdText('Alt+=')"
+          ></kbd>
         </button>
       </div>
     </div>
