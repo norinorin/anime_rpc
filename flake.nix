@@ -52,8 +52,12 @@
         inherit workspace pyproject-nix pyproject-build-systems version;
       };
       venv = pythonSet.mkVirtualEnv "anime-rpc-env" workspace.deps.default;
+      runtimeDeps = lib.optionals pkgs.stdenv.hostPlatform.isLinux [pkgs.zenity];
     in {
       default = pkgs.writeShellScriptBin "anime_rpc" ''
+        ${lib.optionalString (runtimeDeps != []) ''
+          export PATH="${lib.makeBinPath runtimeDeps}:$PATH"
+        ''}
         exec ${venv}/bin/anime_rpc "$@"
       '';
     });
@@ -87,14 +91,18 @@
       python = pkgs.python3;
     in {
       default = pkgs.mkShell {
-        packages = [
-          python
-          pkgs.python3Packages.pytest
-          pkgs.ruff
-          pkgs.basedpyright
-          pkgs.uv
-          pkgs.tailwindcss_4
-        ];
+        packages =
+          [
+            python
+            pkgs.python3Packages.pytest
+            pkgs.ruff
+            pkgs.basedpyright
+            pkgs.uv
+            pkgs.tailwindcss_4
+          ]
+          ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+            pkgs.zenity
+          ];
 
         env =
           {

@@ -4,7 +4,10 @@ import asyncio
 import importlib.resources
 import json
 import mimetypes
+import os
 import re
+import shutil
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -51,6 +54,60 @@ _STATIC_MIME_TYPES: dict[str, str] = {
 
 for _ext, _mime in _STATIC_MIME_TYPES.items():
     mimetypes.add_type(_mime.split(";")[0], _ext)
+
+
+def _build_picker_cmd() -> list[str]:
+    if sys.platform == "darwin":
+        return [
+            "osascript",
+            "-e",
+            'POSIX path of (choose folder with prompt "Select anime folder")',
+        ]
+
+    if sys.platform.startswith("linux"):
+        for cmd in (
+            ["zenity", "--file-selection", "--directory", "--title=Select anime folder"],
+            ["kdialog", "--getexistingdirectory"],
+        ):
+            if shutil.which(cmd[0]):
+                return cmd
+        raise RuntimeError("No supported folder picker found (install zenity or kdialog)")
+
+    ps_script = (
+        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
+        "Add-Type -AssemblyName System.Windows.Forms; "
+        "$d = New-Object System.Windows.Forms.FolderBrowserDialog; "
+        "$d.Description = 'Select anime folder'; "
+        "$d.UseDescriptionForTitle = $true; "
+        "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { "
+        "  [Console]::Write($d.SelectedPath) "
+        "}"
+    )
+    return ["powershell", "-NoProfile", "-STA", "-Command", ps_script]
+
+
+async def handle_browse(request: Request) -> Response:
+    lock: asyncio.Lock = request.app["browse_lock"]
+    if lock.locked():
+        return json_response({"error": "Folder dialogue already open"}, status=409)
+
+    async with lock:
+        proc = await asyncio.create_subprocess_exec(
+            *_build_picker_cmd(),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            env={**os.environ, "PYTHONUTF8": "1"},
+        )
+        try:
+            stdout, _ = await proc.communicate()
+        finally:
+            if proc.returncode is None:
+                proc.terminate()
+                await proc.wait()
+
+        raw_selected = stdout.decode("utf-8", errors="replace").strip()
+        selected = os.path.normpath(raw_selected) if raw_selected else None  # noqa: ASYNC240
+        return json_response({"dir": selected})
 
 
 def ws_handler(
@@ -282,6 +339,7 @@ async def handle_post_rpc(request: Request) -> Response:
             return json_response({"error": "Missing dir field"}, status=400)
 
         if not (target_dir := Path(filedir).resolve()).is_dir():  # noqa: ASYNC240
+            _LOGGER.warning("RPC target directory not found: %r", filedir)
             return json_response({"error": "Directory not found"}, status=404)
 
         rpc_path = target_dir / ".rpc"
@@ -354,6 +412,7 @@ async def get_app(
         for p in CLI_ARGS.pollers
     }
     app["tracker"] = tracker
+    app["browse_lock"] = asyncio.Lock()
 
     app.on_response_prepare.append(_ensure_static_mime_types)
     app.on_shutdown.append(_on_shutdown)
@@ -369,6 +428,7 @@ async def get_app(
     app.router.add_get("/pollers/events", pollers_sse_handler)
     app.router.add_get("/rpc", handle_get_rpc)
     app.router.add_post("/rpc", handle_post_rpc)
+    app.router.add_post("/browse", handle_browse)
     app.router.add_get("/tracker/status", tracker_status_handler)
     app.router.add_get("/tracker/events", tracker_sse_handler)
     app.router.add_post("/tracker/undo", tracker_undo_handler)

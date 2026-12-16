@@ -320,20 +320,69 @@
     <!-- @include components/tracking-history.html -->
   </div>
 
-  <div class="p-4 px-6">
-    <button
-      @click="$store.config.saveConfig()"
-      class="relative group w-full py-2.5 rounded-lg text-sm font-semibold text-white transition-all duration-200"
-      :class="{
-        'bg-brand-blue hover:bg-brand-blue-hover active:bg-brand-blue-active': $store.config.saveStatus === 'idle',
-        'bg-status-success': $store.config.saveStatus === 'saved',
-        'bg-status-danger': $store.config.saveStatus === 'failed'
+  <div class="pt-3 pb-4 px-6 flex flex-col gap-1.5">
+    <div class="flex">
+      <button
+        type="button"
+        @click="($event.shiftKey || !$store.daemon.activePoller?.filedir) ? $store.config.saveConfigAs() : $store.config.saveConfig()"
+        class="relative group flex-1 py-2.5 text-sm font-semibold text-white transition-all duration-200"
+        :class="{
+          'rounded-l-lg': $store.daemon.activePoller?.filedir && $store.config.saveStatus === 'idle',
+          'rounded-lg': !($store.daemon.activePoller?.filedir && $store.config.saveStatus === 'idle'),
+          'bg-brand-blue hover:bg-brand-blue-hover active:bg-brand-blue-active': $store.config.saveStatus === 'idle',
+          'bg-status-success': $store.config.saveStatus === 'saved',
+          'bg-status-danger': $store.config.saveStatus === 'failed'
+        }"
+      >
+        <span
+          x-text="$store.config.saveStatus === 'saved'
+            ? '✔ Saved'
+            : ($store.config.saveStatus === 'failed'
+                ? 'Failed to Save'
+                : ((shiftHeld || !$store.daemon.activePoller?.filedir) ? 'Save As…' : 'Save Changes'))"
+        ></span>
+        <kbd
+          class="kbd-tooltip -top-8"
+          x-text="$utils.kbdText((shiftHeld && $store.daemon.activePoller?.filedir) ? 'Ctrl+Shift+S' : 'Ctrl+S')"
+        ></kbd>
+      </button>
+
+      <button
+        type="button"
+        x-show="$store.daemon.activePoller?.filedir && $store.config.saveStatus === 'idle'"
+        @click="$store.config.saveConfigAs()"
+        title="Save As…"
+        aria-label="Save As"
+        class="relative group px-3 py-2.5 rounded-r-lg bg-brand-blue hover:bg-brand-blue-hover active:bg-brand-blue-active border-l border-white/20 text-xs text-white transition-colors"
+      >
+        ▾
+        <kbd
+          class="kbd-tooltip -top-8 right-0 left-auto translate-x-0"
+          x-text="$utils.kbdText('Ctrl+Shift+S')"
+        ></kbd>
+      </button>
+    </div>
+
+    <div
+      x-data="{
+        get targetDir() {
+          if ($store.config.saveStatus === 'saved' && $store.config.lastSavedDir) {
+            return $store.config.lastSavedDir;
+          }
+          if (shiftHeld) return null;
+          return $store.daemon.activePoller?.filedir || null;
+        },
+        get targetLabel() {
+          if (!this.targetDir) return 'Choose folder…';
+          const base = this.targetDir.split(/[/\\]/).filter(Boolean).pop() || this.targetDir;
+          return `${base}/.rpc`;
+        }
       }"
+      :title="targetDir || ''"
+      class="flex items-center justify-center gap-1 text-[11px] text-content-subtle truncate px-1"
     >
-      <span
-        x-text="$store.config.saveStatus === 'idle' ? 'Save Changes' : ($store.config.saveStatus === 'saved' ? '✔ Saved' : 'Failed to Save')"
-      ></span>
-      <kbd class="kbd-tooltip -top-8" x-text="$utils.kbdText('Ctrl+S')"></kbd>
-    </button>
+      <span x-show="targetDir">→</span>
+      <span class="truncate" x-text="targetLabel"></span>
+    </div>
   </div>
 </div>

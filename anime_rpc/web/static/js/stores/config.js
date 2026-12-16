@@ -12,6 +12,7 @@ export function registerConfigStore(Alpine) {
     history: [],
     redoHistory: [],
     saveStatus: "idle", // 'idle' | 'saved' | 'failed'
+    lastSavedDir: null,
 
     _snapshot() {
       return {
@@ -141,16 +142,16 @@ export function registerConfigStore(Alpine) {
       }
     },
 
-    async saveConfig() {
-      const activePoller = Alpine.store("daemon").activePoller;
-      if (!activePoller || !activePoller.filedir) return;
+    async saveConfig(targetDir = null) {
+      const dir = targetDir || Alpine.store("daemon").activePoller?.filedir;
+      if (!dir) return;
 
       try {
         const res = await fetch("/rpc", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            dir: activePoller.filedir,
+            dir,
             title: this.title,
             url: this.url,
             image_url: this.image_url,
@@ -160,14 +161,41 @@ export function registerConfigStore(Alpine) {
           }),
         });
 
-        this.saveStatus = res.ok ? "saved" : "failed";
+        if (res.ok) {
+          this.lastSavedDir = dir;
+          this.saveStatus = "saved";
+        } else {
+          const err = await res.json().catch(() => ({}));
+          console.error("Failed to save RPC config:", res.status, dir, err);
+          this.saveStatus = "failed";
+        }
       } catch (e) {
+        console.error("Failed to save RPC config:", e);
         this.saveStatus = "failed";
       }
 
       setTimeout(() => {
         this.saveStatus = "idle";
       }, 2000);
+    },
+
+    async saveConfigAs() {
+      try {
+        const res = await fetch("/browse", { method: "POST" });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          console.error("Failed to open folder dialogue:", res.status, err);
+          this.saveStatus = "failed";
+          setTimeout(() => {
+            this.saveStatus = "idle";
+          }, 2000);
+          return;
+        }
+        const { dir } = await res.json();
+        if (dir) await this.saveConfig(dir);
+      } catch (e) {
+        console.error("Failed to open folder dialogue:", e);
+      }
     },
 
     clearForm() {

@@ -12,8 +12,8 @@ export function bindKeyboardShortcuts(Alpine) {
     const isEditingInput = document.activeElement?.tagName === "INPUT";
 
     if (
-      (isCmdOrCtrl && (key === "k" || key === "l")) ||
-      (e.key === "/" && !isEditingInput)
+      (isCmdOrCtrl && (key === "k" || key === "l"))
+      || (e.key === "/" && !isEditingInput)
     ) {
       e.preventDefault();
       ui.focusSearch();
@@ -70,7 +70,8 @@ export function bindKeyboardShortcuts(Alpine) {
 
     if (isCmdOrCtrl && key === "s") {
       e.preventDefault();
-      config.saveConfig();
+      const hasActiveDir = Boolean(Alpine.store("daemon").activePoller?.filedir);
+      e.shiftKey || !hasActiveDir ? config.saveConfigAs() : config.saveConfig();
       return;
     }
 
@@ -110,8 +111,7 @@ export function bindKeyboardShortcuts(Alpine) {
         }
         if (e.key === "ArrowRight" && ui.isDesktop) {
           e.preventDefault();
-          search.hoveredIndex =
-            curr === null ? 0 : Math.min(curr + 1, count - 1);
+          search.hoveredIndex = curr === null ? 0 : Math.min(curr + 1, count - 1);
           return;
         }
         if (e.key === "ArrowLeft" && ui.isDesktop) {
