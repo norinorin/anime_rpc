@@ -11,6 +11,8 @@ _MINIMUM_INTERVAL = 5
 
 
 class CLIArgs(argparse.Namespace):
+    host: str
+    port: int
     clear_on_pause: bool
     enable_webserver: bool
     pollers: list[BasePoller]
@@ -36,6 +38,18 @@ _parser.add_argument(
     action="version",
     version=f"%(prog)s {__version__}",
     help="show program's version number and exit",
+)
+_parser.add_argument(
+    "--host",
+    type=str,
+    default="127.0.0.1",
+    help="host to bind to if webserver is enabled",
+)
+_parser.add_argument(
+    "--port",
+    type=int,
+    default=56727,
+    help="port to bind to if webserver is enabled",
 )
 _parser.add_argument(
     "--clear-on-pause",

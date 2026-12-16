@@ -62,7 +62,11 @@ programs.anime_rpc = {
   enable = true;
   ui.enable = true;
   settings = {
-    webserver.enable = true;
+    webserver = {
+      enable = true;
+      # bind to a specific interface; defaults to localhost (127.0.0.1) when unset
+      host = "192.168.1.100";
+    };
     tracker = {
       mode = "anilist";
       threshold = 80;

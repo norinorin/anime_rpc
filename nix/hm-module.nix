@@ -47,6 +47,13 @@
 
     (optional cfg.settings.webserver.enable "--enable-webserver")
 
+    (optionals cfg.settings.webserver.enable [
+      "--host"
+      cfg.settings.webserver.host
+      "--port"
+      (toString cfg.settings.webserver.port)
+    ])
+
     (optional cfg.settings.useOAuth2 "--use-oauth2")
 
     (optional cfg.settings.fetchEpisodeTitles
@@ -91,8 +98,21 @@ in {
       clearOnPause =
         mkEnableOption "clearing rich presence on pause";
 
-      webserver.enable =
-        mkEnableOption "webserver integration";
+      webserver = {
+        enable = mkEnableOption "webserver integration";
+
+        host = mkOption {
+          type = types.str;
+          default = "127.0.0.1";
+          description = "Host address to bind the webserver to.";
+        };
+
+        port = mkOption {
+          type = types.port;
+          default = 56727;
+          description = "Port to bind the webserver to.";
+        };
+      };
 
       tracker = {
         mode = mkOption {

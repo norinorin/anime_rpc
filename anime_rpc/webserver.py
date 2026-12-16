@@ -38,7 +38,6 @@ from aiohttp.web import (
 from anime_rpc.metadata_providers import BaseMetadataProvider
 from anime_rpc.states import State, WatchingState
 
-PORT = 56727
 _LOGGER = get_logger("webserver")
 
 
@@ -412,7 +411,7 @@ async def get_app(
 async def start_app(app: Application) -> tuple[AppRunner, TCPSite]:
     runner = AppRunner(app, handler_cancellation=True, shutdown_timeout=5.0)
     await runner.setup()
-    webserver = TCPSite(runner, "127.0.0.1", PORT)
+    webserver = TCPSite(runner, CLI_ARGS.host, CLI_ARGS.port)
     await webserver.start()
-    _LOGGER.info("Serving WS on %d", PORT)
+    _LOGGER.info("Serving WS on %s:%d", CLI_ARGS.host, CLI_ARGS.port)
     return runner, webserver

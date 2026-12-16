@@ -29,7 +29,7 @@ from anime_rpc.states import State, get_states_logger, validate_state
 from anime_rpc.timer import Timer
 from anime_rpc.trackers.base_tracker import BaseTracker, delete_tracker_token
 from anime_rpc.ux import get_logger, init_logging
-from anime_rpc.webserver import PORT, get_app, start_app
+from anime_rpc.webserver import get_app, start_app
 
 # fetch vars every 1 second
 POLLING_INTERVAL = 1.0
@@ -287,9 +287,10 @@ async def async_main() -> None:
                     raise
 
                 _LOGGER.error(
-                    "Failed to bind to port %d. Is something else using the port? "
+                    "Failed to bind to %s:%d. Is something else using the port? "
                     "Proceeding without webserver...",
-                    PORT,
+                    CLI_ARGS.host,
+                    CLI_ARGS.port,
                 )
 
         discord.start()
