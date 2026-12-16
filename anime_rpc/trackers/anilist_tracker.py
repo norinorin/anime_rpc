@@ -253,6 +253,8 @@ class AniListTracker(BaseTracker):
             }
             """
 
+            ids_to_delete: set[int] = set()
+
             for act in activities:
                 act_id = act.get("id")
                 created_at = act.get("createdAt")
@@ -265,7 +267,7 @@ class AniListTracker(BaseTracker):
                     and abs(now_sec - created_at) <= 15
                     and progress in (prev_ep, None)
                 ):
-                    await self._graphql(delete_query, {"id": act_id})
+                    ids_to_delete.add(act_id)
                     deleted_rollback = True
                     continue
 
@@ -279,8 +281,25 @@ class AniListTracker(BaseTracker):
                     ):
                         continue
 
-                    await self._graphql(delete_query, {"id": act_id})
+                    ids_to_delete.add(act_id)
                     deleted_forward = True
+
+            if not ids_to_delete:
+                return
+
+            ordered_ids = sorted(ids_to_delete)
+            params = ", ".join(f"$id{i}: Int!" for i in range(len(ordered_ids)))
+            fields = "\n".join(
+                f"d{i}: DeleteActivity(id: $id{i}) {{ deleted }}" for i in range(len(ordered_ids))
+            )
+            delete_query = f"mutation ({params}) {{\n{fields}\n}}"
+            variables = {f"id{i}": id_ for i, id_ in enumerate(ordered_ids)}
+
+            _LOGGER.api(
+                "Deleting stray AniList activities: %s",
+                ", ".join(map(str, ordered_ids)),
+            )
+            await self._graphql(delete_query, variables)
         except Exception:
             _LOGGER.debug(
                 "Failed to clean up AniList activity feed for media %d.",
