@@ -149,7 +149,7 @@
           @click="open()"
           :disabled="!value"
           class="relative group inline-flex items-center gap-1 text-xs text-content-muted leading-none transition-colors"
-          :class="{ 'hover:text-brand-blue hover:underline cursor-pointer': value }"
+          :class="{ 'hover:text-brand-blue hover:underline': value }"
         >
           <span>Media URL</span>
           <svg x-show="value" class="w-3.5 h-3.5 block">
@@ -194,7 +194,7 @@
           @click="open()"
           :disabled="!value"
           class="inline-flex items-center gap-1 text-xs text-content-muted leading-none transition-colors"
-          :class="{ 'hover:text-brand-blue hover:underline cursor-pointer': value }"
+          :class="{ 'hover:text-brand-blue hover:underline': value }"
         >
           <span>Image URL</span>
           <svg x-show="value" class="w-3.5 h-3.5 block">
@@ -232,7 +232,7 @@
             type="button"
             @click="$store.tracker.refresh()"
             :disabled="$store.tracker.refreshing || $store.tracker.refreshRemaining > 0"
-            class="text-brand-blue hover:underline disabled:text-content-subtle disabled:no-underline disabled:pointer-events-none tabular-nums"
+            class="text-brand-blue hover:underline disabled:text-content-subtle disabled:no-underline tabular-nums"
             x-text="
         $store.tracker.refreshing
           ? 'Refreshing...'

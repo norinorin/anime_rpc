@@ -4,3 +4,15 @@
 @import "../static/css/tokens.css";
 @import "../static/css/components.css";
 @import "../static/css/animations.css";
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input:is([type="button"], [type="submit"], [type="reset"]):disabled {
+    cursor: not-allowed;
+  }
+}
