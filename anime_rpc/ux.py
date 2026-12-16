@@ -89,8 +89,11 @@ def init_logging():
         **coloredlogs.DEFAULT_LEVEL_STYLES,
         "api": {"color": "magenta"},
     }
-
-    coloredlogs.install(level=level, level_styles=level_styles)  # type: ignore[reportUnknownMemberType]
+    field_styles: dict[str, dict[str, str | bool] | dict[str, str]] = {
+        **coloredlogs.DEFAULT_FIELD_STYLES,
+        "levelname": {"bold": True},
+    }
+    coloredlogs.install(level=level, level_styles=level_styles, field_styles=field_styles)  # type: ignore[reportUnknownMemberType]
 
     root_logger = logging.getLogger()
     if root_logger.handlers:
