@@ -86,7 +86,7 @@ def _build_picker_cmd() -> list[str]:
     return ["powershell", "-NoProfile", "-STA", "-Command", ps_script]
 
 
-async def handle_browse(request: Request) -> Response:
+async def browse_handler(request: Request) -> Response:
     lock: asyncio.Lock = request.app["browse_lock"]
     if lock.locked():
         return json_response({"error": "Folder dialogue already open"}, status=409)
@@ -268,7 +268,7 @@ async def tracker_undo_handler(request: Request) -> Response:
     return json_response({"status": "ok"})
 
 
-async def handle_tracker_refresh(request: Request) -> Response:
+async def tracker_refresh_handler(request: Request) -> Response:
     tracker: BaseTracker | None = request.app.get("tracker")
     if tracker is None:
         return json_response({"ok": False, "message": "Tracker not configured.", "retry_after": 0})
@@ -321,7 +321,7 @@ async def index_handler(request: Request) -> Response:
     return Response(text=html, content_type="text/html", charset="utf-8")
 
 
-async def handle_get_rpc(request: Request) -> Response:
+async def rpc_get_handler(request: Request) -> Response:
     filedir = request.query.get("dir")
     if not filedir:
         return json_response({"error": "Missing dir parameter"}, status=400)
@@ -342,7 +342,7 @@ async def handle_get_rpc(request: Request) -> Response:
         return json_response({"error": "Internal server error"}, status=500)
 
 
-async def handle_post_rpc(request: Request) -> Response:
+async def rpc_post_handler(request: Request) -> Response:
     try:
         data = await request.json()
         filedir = data.get("dir")
@@ -437,13 +437,13 @@ async def get_app(
     app.router.add_get("/search", search_handler)
     app.router.add_get("/pollers", pollers_handler)
     app.router.add_get("/pollers/events", pollers_sse_handler)
-    app.router.add_get("/rpc", handle_get_rpc)
-    app.router.add_post("/rpc", handle_post_rpc)
-    app.router.add_post("/browse", handle_browse)
+    app.router.add_get("/rpc", rpc_get_handler)
+    app.router.add_post("/rpc", rpc_post_handler)
+    app.router.add_post("/browse", browse_handler)
     app.router.add_get("/tracker/status", tracker_status_handler)
     app.router.add_get("/tracker/events", tracker_sse_handler)
     app.router.add_post("/tracker/undo", tracker_undo_handler)
-    app.router.add_post("/tracker/refresh", handle_tracker_refresh)
+    app.router.add_post("/tracker/refresh", tracker_refresh_handler)
     cors = aiohttp_cors.setup(
         app,
         defaults={
