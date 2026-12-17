@@ -1,18 +1,18 @@
 <div
-  class="now-playing-collapse mx-4"
+  class="now-playing-collapse relative z-20 mx-2"
   :class="$store.nowPlaying.visible ? 'is-open mb-3' : ''"
   :aria-hidden="!$store.nowPlaying.visible"
 >
-  <div class="overflow-hidden min-h-0">
+  <div class="min-h-0 px-2">
     <template x-if="$store.nowPlaying.active">
       <div
-        class="relative transition-all duration-200"
-        :class="$store.nowPlaying.hasStack ? 'pb-2 pr-1.5' : ''"
+        class="now-playing-stack relative"
+        :class="$store.nowPlaying.hasStack ? 'is-stacked pb-2 pr-1.5' : ''"
       >
         <div
           x-show="$store.nowPlaying.origins.length > 2"
           aria-hidden="true"
-          class="now-playing-stack-peek-deep pointer-events-none absolute top-3 left-3 right-0 bottom-0 rounded-3xl border"
+          class="now-playing-stack-peek-deep pointer-events-none absolute top-3 left-3 right-0 bottom-0 z-[1] rounded-3xl border"
         ></div>
 
         <button
@@ -21,13 +21,13 @@
           @click="$store.nowPlaying.switcherOpen = true"
           :title="`${$store.nowPlaying.origins.length} sources active — click to switch`"
           aria-label="Switch active playback source"
-          class="now-playing-stack-peek absolute top-1.5 left-1.5 rounded-3xl border transition hover:brightness-125"
+          class="now-playing-stack-peek absolute top-1.5 left-1.5 z-[2] rounded-3xl border cursor-pointer"
           :class="$store.nowPlaying.origins.length > 2 ? 'right-1 bottom-1' : 'right-0 bottom-0'"
         ></button>
 
         <div
           @click="$store.nowPlaying.hasStack && ($store.nowPlaying.switcherOpen = true)"
-          class="now-playing-card relative z-10 overflow-hidden rounded-3xl border transition-colors duration-300"
+          class="now-playing-card relative z-10 overflow-hidden rounded-3xl border"
           :class="[
             $store.nowPlaying.ending ? 'opacity-75 saturate-75' : '',
             $store.nowPlaying.hasStack ? 'cursor-pointer' : ''
@@ -43,114 +43,117 @@
           />
           <div class="now-playing-scrim pointer-events-none"></div>
 
-          <div class="relative z-10 px-4 pt-3.5 pb-3 flex flex-col gap-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="min-w-0 flex-1 flex items-center gap-1.5 text-[11px]">
-                <span
-                  class="inline-flex items-center justify-center flex-shrink-0"
-                  :title="$store.nowPlaying.active.is_local ? 'Local media poller' : 'External WebSocket client'"
+            <div class="relative z-10 px-4 pt-3.5 pb-3 flex flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <div
+                  class="min-w-0 flex-1 flex items-center gap-1.5 text-[11px]"
                 >
-                  <svg class="w-3.5 h-3.5 text-white/70">
-                    <use
-                      :href="$store.nowPlaying.active.is_local
+                  <span
+                    class="inline-flex items-center justify-center flex-shrink-0"
+                    :title="$store.nowPlaying.active.is_local ? 'Local media poller' : 'External WebSocket client'"
+                  >
+                    <svg class="w-3.5 h-3.5 text-white/70">
+                      <use
+                        :href="$store.nowPlaying.active.is_local
                               ? '#icon-desktop'
                               : '#icon-hub'"
-                    />
-                  </svg>
-                </span>
+                      />
+                    </svg>
+                  </span>
+
+                  <span
+                    class="font-semibold truncate now-playing-subtext"
+                    x-text="$store.nowPlaying.active.display_name || $store.nowPlaying.active.origin"
+                  ></span>
+
+                  <span
+                    x-show="$store.nowPlaying.isPaused"
+                    class="now-playing-pill now-playing-pill-paused flex-shrink-0"
+                  >
+                    Paused
+                  </span>
+
+                  <span
+                    x-show="$store.nowPlaying.ending"
+                    class="now-playing-pill flex-shrink-0"
+                  >
+                    Ended
+                  </span>
+                </div>
+
+                <div class="flex items-center gap-1 flex-shrink-0">
+                  <button
+                    type="button"
+                    x-show="$store.nowPlaying.active.url"
+                    @click.stop="$utils.openUrl($store.nowPlaying.active.url)"
+                    title="Open media page"
+                    aria-label="Open media page"
+                    class="now-playing-icon-btn"
+                  >
+                    <svg class="w-3.5 h-3.5">
+                      <use href="#icon-open-in-new" />
+                    </svg>
+                  </button>
+
+                  <button
+                    type="button"
+                    x-show="!$store.nowPlaying.active.is_local"
+                    @click.stop="$store.nowPlaying.clearOrigin()"
+                    :disabled="$store.nowPlaying.clearingOrigin === $store.nowPlaying.active.origin"
+                    title="Clear active presence"
+                    aria-label="Clear active presence"
+                    class="now-playing-icon-btn hover:text-status-danger"
+                  >
+                    <svg class="w-3.5 h-3.5">
+                      <use href="#icon-close" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="pr-10 min-w-0">
+                <h2
+                  class="text-sm font-bold text-white leading-snug truncate"
+                  :title="$store.nowPlaying.active.title"
+                  x-text="$store.nowPlaying.active.title"
+                ></h2>
+              </div>
+
+              <div class="flex items-center gap-1.5 min-w-0 pr-8">
+                <p
+                  class="text-xs truncate now-playing-subtext"
+                  :title="$store.nowPlaying.subtitleText"
+                  x-text="$store.nowPlaying.subtitleText"
+                ></p>
 
                 <span
-                  class="font-semibold truncate now-playing-subtext"
-                  x-text="$store.nowPlaying.active.display_name || $store.nowPlaying.active.origin"
-                ></span>
-
-                <span
-                  x-show="$store.nowPlaying.isPaused"
-                  class="now-playing-pill now-playing-pill-paused flex-shrink-0"
-                >
-                  Paused
-                </span>
-
-                <span
-                  x-show="$store.nowPlaying.ending"
+                  x-show="$store.nowPlaying.active.disable_tracking"
                   class="now-playing-pill flex-shrink-0"
                 >
-                  Ended
+                  Tracking off
                 </span>
               </div>
 
-              <div class="flex items-center gap-1 flex-shrink-0">
-                <button
-                  type="button"
-                  x-show="$store.nowPlaying.active.url"
-                  @click.stop="$utils.openUrl($store.nowPlaying.active.url)"
-                  title="Open media page"
-                  aria-label="Open media page"
-                  class="now-playing-icon-btn"
-                >
-                  <svg class="w-3.5 h-3.5">
-                    <use href="#icon-open-in-new" />
-                  </svg>
-                </button>
-
-                <button
-                  type="button"
-                  x-show="!$store.nowPlaying.active.is_local"
-                  @click.stop="$store.nowPlaying.clearOrigin()"
-                  :disabled="$store.nowPlaying.clearingOrigin === $store.nowPlaying.active.origin"
-                  title="Clear active presence"
-                  aria-label="Clear active presence"
-                  class="now-playing-icon-btn hover:text-status-danger"
-                >
-                  <svg class="w-3.5 h-3.5">
-                    <use href="#icon-close" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            <div class="pr-10 min-w-0">
-              <h2
-                class="text-sm font-bold text-white leading-snug truncate"
-                :title="$store.nowPlaying.active.title"
-                x-text="$store.nowPlaying.active.title"
-              ></h2>
-            </div>
-
-            <div class="flex items-center gap-1.5 min-w-0 pr-8">
-              <p
-                class="text-xs truncate now-playing-subtext"
-                :title="$store.nowPlaying.subtitleText"
-                x-text="$store.nowPlaying.subtitleText"
-              ></p>
-
-              <span
-                x-show="$store.nowPlaying.active.disable_tracking"
-                class="now-playing-pill flex-shrink-0"
-              >
-                Tracking off
-              </span>
-            </div>
-
-            <div class="mt-1.5 flex flex-col gap-1">
-              <div
-                class="now-playing-track relative w-full h-1 rounded-full overflow-visible pointer-events-none"
-              >
+              <div class="mt-1.5 flex flex-col gap-1">
                 <div
-                  class="now-playing-fill h-full rounded-full"
-                  :style="`width: ${$store.nowPlaying.progressPercent}%`"
-                ></div>
-                <div
-                  class="now-playing-thumb absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full"
-                  :style="`left: ${$store.nowPlaying.progressPercent}%`"
-                ></div>
-              </div>
+                  class="now-playing-track relative w-full h-1 rounded-full overflow-visible pointer-events-none"
+                >
+                  <div
+                    class="now-playing-fill h-full rounded-full"
+                    :style="`width: ${$store.nowPlaying.progressPercent}%`"
+                  ></div>
+                  <div
+                    class="now-playing-thumb absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full"
+                    :style="`left: ${$store.nowPlaying.progressPercent}%`"
+                  ></div>
+                </div>
 
-              <div
-                class="flex items-center justify-between text-[11px] tabular-nums now-playing-subtext leading-none"
-              >
-                <span x-text="$store.nowPlaying.elapsedLabel"></span>
-                <span x-text="$store.nowPlaying.durationLabel"></span>
+                <div
+                  class="flex items-center justify-between text-[11px] tabular-nums now-playing-subtext leading-none"
+                >
+                  <span x-text="$store.nowPlaying.elapsedLabel"></span>
+                  <span x-text="$store.nowPlaying.durationLabel"></span>
+                </div>
               </div>
             </div>
           </div>
