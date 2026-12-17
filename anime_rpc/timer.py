@@ -80,7 +80,7 @@ class Timer:
             _LOGGER.info("Seeking from %s to %s", ms2timestamp(self._last_pos), ms2timestamp(pos))
             flags |= UpdateFlag.SEEKING
             self._drift_accumulator = 0.0
-        elif speed != 1.0:
+        elif not CLI_ARGS.scale_timestamps and speed != 1.0:
             self._drift_accumulator += elapsed_video_ms - elapsed_sys_ms
             dynamic_tolerance = TIME_DISCREPANCY_TOLERANCE_MS * max(1.0, speed)
 

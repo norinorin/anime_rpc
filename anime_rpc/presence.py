@@ -10,7 +10,7 @@ from typing_extensions import Unpack
 from anime_rpc.cli import CLI_ARGS
 from anime_rpc.formatting import ms2timestamp, quote
 from anime_rpc.social_sdk import DEFAULT_ANIME_APPLICATION_ID, Discord
-from anime_rpc.states import State, WatchingState, compare_states
+from anime_rpc.states import State, WatchingState, compare_states, normalise_speed
 from anime_rpc.ux import get_logger
 
 ASSETS = {
@@ -29,6 +29,7 @@ _LOGGER = get_logger("presence")
 
 UTF8_CONT_MASK = 0xC0
 UTF8_CONT_VALUE = 0x80
+DELIMITER = "\u2726"
 
 
 class ActivityType(IntEnum):
@@ -66,6 +67,7 @@ class StateOptions(TypedDict):
     ep_title: str | None
     position: int
     duration: int
+    speed: float
     now: int
     is_movie: bool
     watching_state: WatchingState
@@ -126,18 +128,28 @@ class Presence:
         ep = kwargs["episode"]
         is_movie = kwargs["is_movie"]
         ep_title = kwargs["ep_title"]
+        speed = kwargs["speed"]
+        scale = speed if CLI_ARGS.scale_timestamps else 1.0
+        suffix = f" {DELIMITER} {speed:g}x" if speed != 1.0 else ""
+
         if is_movie:
             state = "Movie"
+        elif ep_title:
+            state = f"E{ep} {quote(ep_title)}"
         else:
-            prefix = "E" if ep_title else "Episode "
-            state = f"{prefix}{ep} {quote(ep_title) if ep_title else ''}"
+            state = f"Episode {ep}"
+
+        if suffix:
+            max_base = CHAR_LIMITS["state"] - len(suffix.encode("utf-8"))
+            state = self._maybe_trim_utf8_bytes(state, max_base) + suffix
+
         return cast(
             "ActivityOptions",
             {
                 "details": title,
                 "state": state,
-                "start": now - pos // 1_000,
-                "end": now + (dur - pos) // 1_000,
+                "start": now - int(pos / scale) // 1_000,
+                "end": now + int((dur - pos) / scale) // 1_000,
                 "small_text": "Playing",
                 "small_image": ASSETS["PLAYING"],
             },
@@ -156,7 +168,7 @@ class Presence:
         state = (
             "Paused"
             + (f" on E{ep}" * (not is_movie))
-            + " \u2726 "
+            + f" {DELIMITER} "
             + " / ".join(
                 [ms2timestamp(i) for i in (pos, dur)],
             )
@@ -234,6 +246,7 @@ class Presence:
             "ep_title": state.get("episode_title"),
             "position": state["position"],
             "duration": state["duration"],
+            "speed": normalise_speed(state.get("speed")),
             "is_movie": state["episode"] == "Movie",
             "rewatching": state["rewatching"],
             "watching_state": state.get("watching_state", WatchingState.NOT_AVAILABLE),

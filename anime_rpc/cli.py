@@ -17,6 +17,7 @@ class CLIArgs(argparse.Namespace):
     enable_webserver: bool
     pollers: list[BasePoller]
     fetch_episode_titles: bool
+    scale_timestamps: bool
     interval: int
     periodic_forced_updates: bool
     use_oauth2: bool
@@ -109,6 +110,16 @@ _parser.add_argument(
     default=False,
 )
 _parser.add_argument(
+    "--no-scale-timestamps",
+    dest="scale_timestamps",
+    action="store_false",
+    default=True,
+    help=(
+        "keep Discord start/end timestamps at actual media time and "
+        "resynchronise periodically when playback speed is not 1x"
+    ),
+)
+_parser.add_argument(
     "-i",
     "--interval",
     type=int,
@@ -182,6 +193,7 @@ def print_cli_args() -> None:
         (CLI_ARGS.enable_webserver and "enabled") or "disabled",
     )
     _LOGGER.info("Fetch missing episode titles: %s", CLI_ARGS.fetch_episode_titles)
+    _LOGGER.info("Scale timestamps: %s", CLI_ARGS.scale_timestamps)
     _LOGGER.info("Update interval: %ds", CLI_ARGS.interval)
     _LOGGER.info("Verbose logging: %s", CLI_ARGS.verbose)
 
