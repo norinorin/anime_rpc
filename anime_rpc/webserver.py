@@ -512,7 +512,13 @@ async def get_app(
     app["sse_clients"] = []
     app["pollers"] = {
         p.origin(): PollerStatus(
-            {"active": False, "filedir": None, "display_name": p.display_name, "episode": None}
+            {
+                "active": False,
+                "filedir": None,
+                "display_name": p.display_name,
+                "episode": None,
+                "config_version": None,
+            }
         )
         for p in CLI_ARGS.pollers
     }

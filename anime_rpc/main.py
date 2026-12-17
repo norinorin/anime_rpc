@@ -14,7 +14,7 @@ from aiohttp.web_app import Application
 
 from anime_rpc.asyncio_helper import Bail, wait
 from anime_rpc.cli import CLI_ARGS, print_cli_args
-from anime_rpc.config import Config, parse_rpc_config
+from anime_rpc.config import Config, config_version, parse_rpc_config
 from anime_rpc.file_watcher import FileWatcherManager, Subscription
 from anime_rpc.io import flush_writes
 from anime_rpc.matcher import generate_regex_pattern
@@ -75,7 +75,8 @@ async def poll_player(
     file_watcher_manager: FileWatcherManager,
     app: Application | None,
 ) -> None:
-    config: Config | None = None
+    cfg: Config | None = None
+    cfg_ver: str | None = None
     filedir: Path | None = None
     subscription: Subscription[Config] | None = None
 
@@ -105,8 +106,11 @@ async def poll_player(
             current = app["pollers"][poller.origin()]
             new_active = bool(vars_)
             new_filedir_str = str(new_filedir) if new_filedir else None
+            filedir_changed = current["filedir"] != new_filedir_str
 
-            if current["active"] != new_active or current["filedir"] != new_filedir_str:
+            if current["active"] != new_active or filedir_changed:
+                if filedir_changed:
+                    current["config_version"] = None
                 current["active"] = new_active
                 current["filedir"] = new_filedir_str
 
@@ -117,7 +121,8 @@ async def poll_player(
         if filedir != new_filedir:
             _ = subscription and file_watcher_manager.unsubscribe(subscription)
             filedir = new_filedir
-            config = None
+            cfg = None
+            cfg_ver = None
             subscription = (
                 file_watcher_manager.subscribe(filedir / ".rpc", parser=parse_rpc_config)
                 if filedir
@@ -126,33 +131,31 @@ async def poll_player(
 
         # drain the queue and get the latest change
         with suppress(QueueEmptyError):
-            config = subscription and subscription.consume()
+            cfg = subscription and subscription.consume()
+            cfg_ver = config_version(cfg)
 
-        if (
-            config
-            and filedir
-            and not config.get("match")
-            and (match := generate_regex_pattern(filedir))
-        ):
-            config["match"] = match
+        if cfg and filedir and not cfg.get("match") and (match := generate_regex_pattern(filedir)):
+            cfg["match"] = match
 
-        if vars_ and config:
-            state = poller.get_state(vars_, config)
+        if vars_ and cfg:
+            state = poller.get_state(vars_, cfg)
 
         if app:
             current = app["pollers"][poller.origin()]
             new_active = bool(vars_)
             new_filedir_str = str(new_filedir) if new_filedir else None
-            new_episode = poller.last_raw_episode if (vars_ and config) else None
+            new_episode = poller.last_raw_episode if (vars_ and cfg) else None
 
             if (
                 current["active"] != new_active
                 or current["filedir"] != new_filedir_str
                 or current["episode"] != new_episode
+                or current.get("config_version") != cfg_ver
             ):
                 current["active"] = new_active
                 current["filedir"] = new_filedir_str
                 current["episode"] = new_episode
+                current["config_version"] = cfg_ver
 
                 for cq in app["sse_clients"]:
                     cq.put_nowait(app["pollers"])

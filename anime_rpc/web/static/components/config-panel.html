@@ -373,6 +373,92 @@
     <!-- @include components/tracking-history.html -->
   </div>
 
+  <div
+    x-show="$store.daemon.pendingLoad"
+    x-cloak
+    class="mx-4 mt-2 px-3 py-2 rounded-xl border border-line text-[11px] flex items-center justify-between gap-2"
+    :class="$store.config.isDirty ? 'bg-status-warning text-amber-200' : 'bg-surface-elevated text-content-muted'"
+  >
+    <span
+      class="truncate"
+      :title="`${$store.config.isDirty ? 'Unsaved changes — load' : 'Ready to load'} ${$store.daemon.pendingLoad?.filedir || 'new poller'}?`"
+    >
+      <span
+        x-text="$store.config.isDirty ? 'Unsaved changes — load' : 'Ready to load'"
+      ></span>
+      <strong
+        :class="$store.config.isDirty ? '' : 'text-white'"
+        x-text="$utils.cleanDirName($store.daemon.pendingLoad?.filedir) || 'new poller'"
+      ></strong
+      >?
+    </span>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button
+        type="button"
+        x-show="$store.config.isDirty && $store.config.saveTargetDir"
+        @click="$store.daemon.saveAndLoadPending()"
+        class="font-semibold underline hover:text-white"
+      >
+        Save &amp; load
+      </button>
+      <button
+        type="button"
+        x-show="$store.config.isDirty && !$store.config.loadedFiledir && $store.daemon.pendingLoad?.filedir"
+        @click="$store.daemon.attachPendingLoad()"
+        class="font-semibold underline hover:text-white"
+      >
+        Keep draft
+      </button>
+      <button
+        type="button"
+        @click="$store.daemon.applyPendingLoad()"
+        class="hover:text-white"
+        :class="$store.config.isDirty ? '' : 'font-semibold text-brand-blue'"
+        x-text="$store.config.isDirty ? 'Discard' : 'Load'"
+      ></button>
+      <button
+        type="button"
+        @click="$store.daemon.dismissPendingLoad()"
+        aria-label="Dismiss"
+        class="hover:text-white"
+      >
+        ✕
+      </button>
+    </div>
+  </div>
+
+  <div
+    x-show="$store.config.externalChangeDir && !$store.daemon.pendingLoad"
+    x-cloak
+    class="mx-4 mt-2 px-3 py-2 rounded-xl border border-line bg-status-warning text-amber-200 text-[11px] flex items-center justify-between gap-2"
+  >
+    <span
+      class="truncate"
+      :title="`${$store.config.externalChangeDir || 'Current'}/.rpc changed on disk`"
+    >
+      <strong
+        x-text="$utils.cleanDirName($store.config.externalChangeDir) || 'Current'"
+      ></strong
+      >/.rpc changed on disk
+    </span>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button
+        type="button"
+        @click="$store.config.reloadExternalChange()"
+        class="font-semibold underline hover:text-white"
+      >
+        Reload
+      </button>
+      <button
+        type="button"
+        @click="$store.config.dismissExternalChange()"
+        class="hover:text-white"
+      >
+        Keep mine
+      </button>
+    </div>
+  </div>
+
   <div class="pt-3 pb-4 px-6 flex flex-col gap-1.5">
     <div class="flex">
       <button
@@ -437,10 +523,19 @@
         }
       }"
       :title="targetDir || ''"
-      class="flex items-center justify-center gap-1 text-[11px] text-content-subtle truncate px-1"
+      class="flex items-center justify-center gap-1 text-[11px] truncate px-1"
+      :class="($store.config.isDirty && $store.config.saveStatus === 'idle') ? 'text-amber-200' : 'text-content-subtle'"
     >
-      <span x-show="targetDir">→</span>
-      <span class="truncate" x-text="targetLabel"></span>
+      <span
+        x-show="$store.config.isDirty && $store.config.saveStatus === 'idle'"
+        class="w-1.5 h-1.5 rounded-full bg-amber-300 shrink-0"
+        title="Unsaved changes"
+      ></span>
+      <span x-show="targetDir && !$store.config.reloadedNotice">→</span>
+      <span
+        class="truncate"
+        x-text="$store.config.reloadedNotice ? '↻ Reloaded from disk' : targetLabel"
+      ></span>
     </div>
   </div>
 </div>

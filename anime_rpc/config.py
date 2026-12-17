@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from io import TextIOWrapper
 from typing import TypedDict
 
@@ -80,3 +82,22 @@ def parse_rpc_config(handle: TextIOWrapper) -> Config:
     config["episode_offset"] = _parse_int(config.get("episode_offset"), 0)
     config["application_id"] = config.get("application_id", "default")
     return config
+
+
+def normalise_editable_config(config: Config) -> dict[str, str | bool | int]:
+    return {
+        "title": (config.get("title") or "").strip(),
+        "url": (config.get("url") or "").strip(),
+        "image_url": (config.get("image_url") or "").strip(),
+        "rewatching": bool(config.get("rewatching")),
+        "disable_tracking": bool(config.get("disable_tracking")),
+        "episode_offset": _parse_int(config.get("episode_offset"), 0),
+    }
+
+
+def config_version(config: Config | None) -> str | None:
+    if not config:
+        return None
+    payload = normalise_editable_config(config)
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.blake2b(raw, digest_size=8).hexdigest()

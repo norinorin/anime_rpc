@@ -33,6 +33,11 @@ export function registerUiStore(Alpine) {
         this.ctrlHeld = false;
         this.shiftHeld = false;
       });
+      window.addEventListener("beforeunload", (e) => {
+        if (Alpine.store("config").isDirty) {
+          e.preventDefault();
+        }
+      });
     },
 
     switchView(targetView) {
