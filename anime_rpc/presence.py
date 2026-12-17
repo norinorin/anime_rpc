@@ -280,10 +280,10 @@ class Presence:
             if not flags:
                 return state
 
-            if UpdateFlag.PERIODIC_UPDATE in flags:
-                # if it's a periodic update just use the previous kwargs
+            if flags == UpdateFlag.PERIODIC_UPDATE:
+                # if it's strictly a periodic update just use the previous kwargs
                 # as to prevent the rich presence time from bugging
-                # for a split second
+                # for a split second; if it's also seeking/spedup, reconstruct kwargs
                 _LOGGER.debug(
                     "Periodic update triggered, reusing the previous kwargs...",
                 )
