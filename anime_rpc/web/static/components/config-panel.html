@@ -94,11 +94,13 @@
           <span
             x-text="$store.daemon.activePoller ? $store.daemon.activePoller.display_name : ($store.daemon.sortedPollers.length ? 'Select...' : 'None')"
           ></span>
-          <span
+          <svg
             x-show="$store.daemon.sortedPollers.length > 0"
-            class="text-[10px]"
-            x-text="pollerDropdownOpen ? '▲' : '▼'"
-          ></span>
+            class="w-3.5 h-3.5 transition-transform duration-200"
+            :class="pollerDropdownOpen ? 'rotate-180' : ''"
+          >
+            <use href="#icon-chevron-down" />
+          </svg>
         </button>
       </div>
 
@@ -404,7 +406,7 @@
         aria-label="Save As"
         class="relative group px-3 py-2.5 rounded-r-lg bg-brand-blue hover:bg-brand-blue-hover active:bg-brand-blue-active border-l border-white/20 text-xs text-white transition-colors"
       >
-        ▾
+        <svg class="w-3.5 h-3.5"><use href="#icon-chevron-down" /></svg>
         <kbd
           class="kbd-tooltip -top-8 right-0 left-auto translate-x-0"
           x-text="$utils.kbdText('Ctrl+Shift+S')"

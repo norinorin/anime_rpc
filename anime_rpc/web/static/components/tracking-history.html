@@ -52,10 +52,12 @@
       ></span>
     </button>
 
-    <span
-      class="text-[10px] text-content-muted hover:text-white transition-colors"
-      x-text="$store.tracker.historyOpen ? '▲' : '▼'"
-    ></span>
+    <svg
+      class="w-3.5 h-3.5 text-content-muted hover:text-white transition-transform duration-200"
+      :class="$store.tracker.historyOpen ? 'rotate-180' : ''"
+    >
+      <use href="#icon-chevron-down" />
+    </svg>
   </div>
 </div>
 
