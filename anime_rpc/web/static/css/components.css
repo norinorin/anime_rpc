@@ -90,6 +90,9 @@
     opacity: 0.72;
     -webkit-mask-image: linear-gradient(to right, transparent 0%, black 48%);
     mask-image: linear-gradient(to right, transparent 0%, black 48%);
+    transition:
+      filter 260ms ease,
+      opacity 260ms ease;
   }
 
   .now-playing-scrim {
@@ -153,20 +156,115 @@
   }
 
   .now-playing-track {
+    height: 4px;
     background-color: color-mix(
       in oklch,
       var(--np-tint) 28%,
       rgba(255, 255, 255, 0.2)
     );
+    transition:
+      height 180ms ease,
+      background-color 220ms ease;
   }
 
   .now-playing-fill {
     background-color: color-mix(in oklch, var(--np-tint) 75%, #ffffff);
+    box-shadow: 0 0 8px color-mix(in oklch, var(--np-tint) 50%, transparent);
+    transition:
+      background-color 220ms ease,
+      box-shadow 220ms ease;
   }
 
   .now-playing-thumb {
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
     background-color: color-mix(in oklch, var(--np-tint) 82%, #ffffff);
-    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35);
+    box-shadow:
+      0 0 0 2px rgba(0, 0, 0, 0.35),
+      0 0 8px color-mix(in oklch, var(--np-tint) 55%, transparent);
+    transition:
+      width 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-radius 180ms ease,
+      background-color 220ms ease,
+      box-shadow 220ms ease,
+      opacity 200ms ease;
+  }
+
+  .now-playing-thumb::before,
+  .now-playing-thumb::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 2.5px;
+    height: 8px;
+    border-radius: 1px;
+    background-color: color-mix(in oklch, var(--np-tint) 35%, #fde68a);
+    transform: translateY(-50%) scaleY(0.4);
+    opacity: 0;
+    transition:
+      opacity 160ms ease,
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .now-playing-thumb::before {
+    left: 2px;
+  }
+
+  .now-playing-thumb::after {
+    right: 2px;
+  }
+
+  /* Paused state: cooled artwork, flat thinner bar, || notch */
+  .now-playing-card.is-paused .now-playing-artwork {
+    filter: saturate(0.32) brightness(0.8);
+    opacity: 0.48;
+  }
+
+  .now-playing-card.is-paused .now-playing-track {
+    height: 3px;
+    background-color: rgba(255, 255, 255, 0.14);
+  }
+
+  .now-playing-card.is-paused .now-playing-fill {
+    background-color: color-mix(in oklch, var(--np-tint) 38%, #a1a1aa);
+    box-shadow: none;
+  }
+
+  .now-playing-card.is-paused .now-playing-thumb {
+    width: 11px;
+    height: 12px;
+    border-radius: 3px;
+    background-color: rgba(12, 12, 14, 0.92);
+    box-shadow: 0 0 0 1px
+      color-mix(in oklch, var(--np-tint) 35%, rgba(251, 191, 36, 0.32));
+  }
+
+  .now-playing-card.is-paused .now-playing-thumb::before,
+  .now-playing-card.is-paused .now-playing-thumb::after {
+    opacity: 1;
+    transform: translateY(-50%) scaleY(1);
+  }
+
+  /* Ended state: flat track, no thumb */
+  .now-playing-card.is-ended .now-playing-fill {
+    background-color: color-mix(in oklch, var(--np-tint) 32%, #71717a);
+    box-shadow: none;
+  }
+
+  .now-playing-card.is-ended .now-playing-thumb {
+    opacity: 0;
+  }
+
+  @keyframes np-paused-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.55;
+    }
   }
 
   .now-playing-modal-card {
@@ -327,6 +425,10 @@
       transform: translate3d(0, 0, 0) scale(0.985);
       transition-duration: 90ms;
       transition-timing-function: ease-out;
+    }
+
+    .now-playing-card.is-paused .now-playing-elapsed {
+      animation: np-paused-pulse 2.6s ease-in-out infinite;
     }
   }
 }

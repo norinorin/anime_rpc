@@ -139,14 +139,14 @@
 
   <div class="mt-1.5 flex flex-col gap-1">
     <div
-      class="now-playing-track relative w-full h-1 rounded-full overflow-visible pointer-events-none"
+      class="now-playing-track relative w-full rounded-full overflow-visible pointer-events-none"
     >
       <div
         class="now-playing-fill h-full rounded-full"
         :style="`width: ${$store.nowPlaying.itemProgressPercent(item)}%`"
       ></div>
       <div
-        class="now-playing-thumb absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full"
+        class="now-playing-thumb absolute top-1/2 -translate-y-1/2 -translate-x-1/2"
         :style="`left: ${$store.nowPlaying.itemProgressPercent(item)}%`"
       ></div>
     </div>
@@ -155,6 +155,7 @@
       class="flex items-center justify-between text-[11px] tabular-nums now-playing-subtext leading-none"
     >
       <span
+        class="now-playing-elapsed"
         x-text="$utils.formatDuration($store.nowPlaying.itemPosition(item))"
       ></span>
       <span

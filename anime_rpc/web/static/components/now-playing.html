@@ -30,7 +30,8 @@
           @click="$store.nowPlaying.hasStack && ($store.nowPlaying.switcherOpen = true)"
           class="now-playing-card relative z-10 overflow-hidden rounded-3xl border"
           :class="[
-            $store.nowPlaying.ending ? 'opacity-75 saturate-75' : '',
+            $store.nowPlaying.isPaused ? 'is-paused' : '',
+            $store.nowPlaying.ending ? 'is-ended opacity-75 saturate-75' : '',
             $store.nowPlaying.hasStack ? 'cursor-pointer' : ''
           ]"
           :style="$store.nowPlaying.cardStyle"
@@ -101,7 +102,10 @@
             @keydown.enter.prevent="$store.nowPlaying.selectOrigin(item.origin)"
             @keydown.space.prevent="$store.nowPlaying.selectOrigin(item.origin)"
             class="now-playing-card now-playing-card-selectable relative overflow-hidden rounded-3xl border cursor-pointer"
-            :class="$store.nowPlaying.switchingOrigin === item.origin ? 'opacity-60 pointer-events-none' : ''"
+            :class="[
+              item.watching_state === 1 ? 'is-paused' : '',
+              $store.nowPlaying.switchingOrigin === item.origin ? 'opacity-60 pointer-events-none' : ''
+            ]"
             :style="$store.nowPlaying.itemCardStyle(item)"
           >
             <!-- @include components/now-playing-card.html -->
