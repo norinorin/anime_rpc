@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import os
 import shutil
@@ -97,7 +98,29 @@ def _build_picker_cmd() -> list[str]:
     return ["powershell", "-NoProfile", "-STA", "-Command", ps_script]
 
 
+def _is_loopback_request(request: Request) -> bool:
+    # we don't care about reverse proxy
+    # why would you reverse proxy this anyway?
+    if not request.remote:
+        return False
+    try:
+        addr = ipaddress.ip_address(request.remote)
+    except ValueError:
+        return False
+    # on dual-stack sockets, IPv4 loopback arrives as ::ffff:127.0.0.1,
+    # for which IPv6Address.is_loopback returns False in Python.
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    return addr.is_loopback
+
+
 async def browse_handler(request: Request) -> Response:
+    if not _is_loopback_request(request):
+        return json_response(
+            {"error": "Folder dialogue is only available from localhost"},
+            status=403,
+        )
+
     lock: asyncio.Lock = request.app["browse_lock"]
     if lock.locked():
         return json_response({"error": "Folder dialogue already open"}, status=409)

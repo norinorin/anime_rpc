@@ -38,9 +38,9 @@ export function registerConfigStore(Alpine) {
     get isRewatchingManaged() {
       const tracker = Alpine.store("tracker");
       return (
-        tracker.enabled &&
-        !this.disable_tracking &&
-        tracker.rewatching !== null
+        tracker.enabled
+        && !this.disable_tracking
+        && tracker.rewatching !== null
       );
     },
 
@@ -95,6 +95,10 @@ export function registerConfigStore(Alpine) {
       };
     },
 
+    get saveTargetDir() {
+      return Alpine.store("daemon").activePoller?.filedir || null;
+    },
+
     pushHistory() {
       this.history.push(this._snapshot());
       if (this.history.length > 20) this.history.shift();
@@ -105,8 +109,7 @@ export function registerConfigStore(Alpine) {
       if (this.history.length > 0) {
         this.redoHistory.push(this._snapshot());
         this._restore(this.history.pop());
-        Alpine.store("search").query =
-          this.title || Alpine.store("daemon").titlePlaceholder;
+        Alpine.store("search").query = this.title || Alpine.store("daemon").titlePlaceholder;
       }
     },
 
@@ -114,8 +117,7 @@ export function registerConfigStore(Alpine) {
       if (this.redoHistory.length > 0) {
         this.history.push(this._snapshot());
         this._restore(this.redoHistory.pop());
-        Alpine.store("search").query =
-          this.title || Alpine.store("daemon").titlePlaceholder;
+        Alpine.store("search").query = this.title || Alpine.store("daemon").titlePlaceholder;
       }
     },
 
@@ -135,8 +137,7 @@ export function registerConfigStore(Alpine) {
         this.rewatching = Boolean(loaded.rewatching);
         this.disable_tracking = Boolean(loaded.disable_tracking);
         this.episode_offset = Number(loaded.episode_offset) || 0;
-        Alpine.store("search").query =
-          this.title || Alpine.store("daemon").titlePlaceholder;
+        Alpine.store("search").query = this.title || Alpine.store("daemon").titlePlaceholder;
       } catch (e) {
         console.error("Failed to load RPC config:", e);
       }
@@ -196,6 +197,14 @@ export function registerConfigStore(Alpine) {
       } catch (e) {
         console.error("Failed to open folder dialogue:", e);
       }
+    },
+
+    savePrimary(shiftHeld = false) {
+      const canSaveAs = Alpine.store("ui").canSaveAs;
+      if (this.saveTargetDir && (!shiftHeld || !canSaveAs)) {
+        return this.saveConfig();
+      }
+      if (canSaveAs) return this.saveConfigAs();
     },
 
     clearForm() {

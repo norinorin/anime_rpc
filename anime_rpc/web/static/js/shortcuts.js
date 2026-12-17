@@ -76,8 +76,7 @@ export function bindKeyboardShortcuts(Alpine) {
 
     if (isCmdOrCtrl && key === "s") {
       e.preventDefault();
-      const hasActiveDir = Boolean(Alpine.store("daemon").activePoller?.filedir);
-      e.shiftKey || !hasActiveDir ? config.saveConfigAs() : config.saveConfig();
+      config.savePrimary(e.shiftKey);
       return;
     }
 

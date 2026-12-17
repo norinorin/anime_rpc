@@ -1,5 +1,7 @@
 import { cleanDirName } from "../utils.js";
 
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+
 export function registerUiStore(Alpine) {
   Alpine.store("ui", {
     view: "config", // 'config' | 'search'
@@ -9,6 +11,8 @@ export function registerUiStore(Alpine) {
     shiftHeld: false,
     searchInputEl: null,
     titleInputEl: null,
+    canSaveAs: LOOPBACK_HOSTS.has(window.location.hostname)
+      || window.location.hostname.endsWith(".localhost"),
 
     init() {
       setInterval(() => {

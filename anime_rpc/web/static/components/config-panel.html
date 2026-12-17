@@ -377,11 +377,12 @@
     <div class="flex">
       <button
         type="button"
-        @click="($event.shiftKey || !$store.daemon.activePoller?.filedir) ? $store.config.saveConfigAs() : $store.config.saveConfig()"
-        class="relative group flex-1 py-2.5 text-sm font-semibold text-white transition-all duration-200"
+        @click="$store.config.savePrimary($event.shiftKey)"
+        class="relative group flex-1 py-2.5 text-sm font-semibold text-white transition-all duration-200 disabled:opacity-50 disabled:hover:bg-brand-blue disabled:active:bg-brand-blue"
+        :disabled="!$store.config.saveTargetDir && !$store.ui.canSaveAs"
         :class="{
-          'rounded-l-lg': $store.daemon.activePoller?.filedir && $store.config.saveStatus === 'idle',
-          'rounded-lg': !($store.daemon.activePoller?.filedir && $store.config.saveStatus === 'idle'),
+          'rounded-l-lg': $store.ui.canSaveAs && $store.config.saveTargetDir && $store.config.saveStatus === 'idle',
+          'rounded-lg': !($store.ui.canSaveAs && $store.config.saveTargetDir && $store.config.saveStatus === 'idle'),
           'bg-brand-blue hover:bg-brand-blue-hover active:bg-brand-blue-active': $store.config.saveStatus === 'idle',
           'bg-status-success': $store.config.saveStatus === 'saved',
           'bg-status-danger': $store.config.saveStatus === 'failed'
@@ -389,20 +390,24 @@
       >
         <span
           x-text="$store.config.saveStatus === 'saved'
-            ? '✔ Saved'
-            : ($store.config.saveStatus === 'failed'
-                ? 'Failed to Save'
-                : (($store.ui.shiftHeld || !$store.daemon.activePoller?.filedir) ? 'Save As…' : 'Save Changes'))"
+                    ? '✔ Saved'
+                    : $store.config.saveStatus === 'failed'
+                      ? 'Failed to Save'
+                      : ($store.ui.canSaveAs && ($store.ui.shiftHeld || !$store.config.saveTargetDir))
+                        ? 'Save As…'
+                        : $store.config.saveTargetDir
+                          ? 'Save Changes'
+                          : 'No active poller'"
         ></span>
         <kbd
           class="kbd-tooltip -top-8"
-          x-text="$utils.kbdText(($store.ui.shiftHeld && $store.daemon.activePoller?.filedir) ? 'Ctrl+Shift+S' : 'Ctrl+S')"
+          x-text="$utils.kbdText(($store.ui.shiftHeld && $store.ui.canSaveAs && $store.config.saveTargetDir) ? 'Ctrl+Shift+S' : 'Ctrl+S')"
         ></kbd>
       </button>
 
       <button
         type="button"
-        x-show="$store.daemon.activePoller?.filedir && $store.config.saveStatus === 'idle'"
+        x-show="$store.ui.canSaveAs && $store.config.saveTargetDir && $store.config.saveStatus === 'idle'"
         @click="$store.config.saveConfigAs()"
         title="Save As…"
         aria-label="Save As"
@@ -422,11 +427,11 @@
           if ($store.config.saveStatus === 'saved' && $store.config.lastSavedDir) {
             return $store.config.lastSavedDir;
           }
-          if ($store.ui.shiftHeld) return null;
-          return $store.daemon.activePoller?.filedir || null;
+          if ($store.ui.shiftHeld && $store.ui.canSaveAs) return null;
+          return $store.config.saveTargetDir;
         },
         get targetLabel() {
-          if (!this.targetDir) return 'Choose folder…';
+          if (!this.targetDir) return $store.ui.canSaveAs ? 'Choose folder…' : 'Waiting for poller…';
           const base = this.targetDir.split(/[/\\]/).filter(Boolean).pop() || this.targetDir;
           return `${base}/.rpc`;
         }
