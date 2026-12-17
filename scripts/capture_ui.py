@@ -79,6 +79,31 @@ def build_mocks():
         "episode_offset": 0,
     }
 
+    active_np = {
+        "origin": "mpv",
+        "display_name": pollers["mpv"]["display_name"],
+        "is_local": True,
+        "active": True,
+        "title": rpc["title"],
+        "episode": pollers["mpv"]["episode"],
+        "episode_title": "Somewhere She'd Like",
+        "url": rpc["url"],
+        "image_url": frieren_s2,
+        "watching_state": 2,
+        "position": (8 * 60 + 42) * 1000,
+        "duration": 24 * 60 * 1000,
+        "speed": 1.0,
+        "rewatching": rpc["rewatching"],
+        "disable_tracking": rpc["disable_tracking"],
+        "updated_at": NOW_MS,
+    }
+
+    now_playing = {
+        "server_time": NOW_MS,
+        "active": active_np,
+        "origins": [active_np],
+    }
+
     tracker = {
         "enabled": True,
         "mode": "anilist",
@@ -165,11 +190,11 @@ def build_mocks():
         },
     ]
 
-    return pollers, rpc, tracker, search
+    return pollers, rpc, tracker, search, now_playing
 
 
 def make_handler(html_bytes: bytes, static_dir: Path, mocks: tuple, stop_event: threading.Event):
-    pollers, rpc, tracker, search = mocks
+    pollers, rpc, tracker, search, now_playing = mocks
 
     class MockHandler(BaseHTTPRequestHandler):
         def log_message(self, format, *args):
@@ -226,6 +251,8 @@ def make_handler(html_bytes: bytes, static_dir: Path, mocks: tuple, stop_event: 
                 self._send_static(path.removeprefix("/static/"))
             elif path == "/pollers/events":
                 self._send_sse(pollers)
+            elif path == "/now-playing/events":
+                self._send_sse(now_playing)
             elif path == "/tracker/events":
                 self._send_sse(tracker)
             elif path == "/tracker/status":
@@ -313,7 +340,16 @@ def main():
             page.keyboard.press("ArrowDown")
 
             page.wait_for_load_state("networkidle")
-            fitted_h = fit_viewport_to_preview(page, width=1220, initial_height=1240)
+            page.wait_for_selector(".now-playing-collapse.is-open")
+            page.wait_for_function(
+                """() => {
+                    const img = document.querySelector('.now-playing-artwork');
+                    return !img || !img.getAttribute('src') || (img.complete && img.naturalHeight > 0);
+                }"""
+            )
+            page.wait_for_timeout(350)
+
+            fitted_h = fit_viewport_to_preview(page, width=1220, initial_height=1420)
             print(f"Fitted viewport: 1220x{fitted_h}")
             page.wait_for_timeout(500)
 
@@ -327,35 +363,30 @@ def main():
                     overflow: hidden !important;
                     border: 1px solid rgba(255, 255, 255, 0.08) !important;
                 }
-                :has(> .marquee-item) {
-                    display: block !important;
-                    width: 100% !important;
-                    animation: none !important;
-                    transform: none !important;
-                    mask-image: none !important;
-                    -webkit-mask-image: none !important;
+                .marquee-track {
+                    display: block;
+                    width: 100%;
+                    animation: none;
                 }
                 .rpc-card [class*="max-w-"]:has(.marquee-item) {
-                    display: block !important;
-                    flex: 1 1 0% !important;
-                    min-width: 0 !important;
-                    width: auto !important;
-                    max-width: none !important;
-                    margin-left: 1rem !important;
-                    mask-image: none !important;
-                    -webkit-mask-image: none !important;
+                    display: block;
+                    flex: 1 1 0%;
+                    min-width: 0;
+                    width: auto;
+                    max-width: none;
+                    margin-left: 1rem;
                 }
                 .marquee-item {
-                    display: block !important;
-                    white-space: nowrap !important;
-                    overflow: hidden !important;
-                    text-overflow: ellipsis !important;
-                    text-align: right !important;
-                    padding-right: 0 !important;
-                    width: 100% !important;
+                    width: 100%;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    padding-right: 0;
                 }
-                :has(> .marquee-item) > :not(.marquee-item:first-of-type) {
-                    display: none !important;
+                .rpc-card [class*="max-w-"] .marquee-item {
+                    text-align: right;
+                }
+                .marquee-duplicate {
+                    display: none;
                 }
                 """
             )
