@@ -11,6 +11,7 @@
 @layer components {
   .now-playing-collapse {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 0fr;
     opacity: 0;
     transition:
@@ -25,6 +26,7 @@
   }
 
   .now-playing-collapse > div {
+    min-width: 0;
     overflow: hidden;
     transition: overflow 0ms allow-discrete;
   }
@@ -277,6 +279,11 @@
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
     transform: translate3d(0, 3px, 0);
     transition: transform 200ms var(--ease-smooth);
+  }
+
+  .now-playing-stack,
+  .now-playing-card {
+    min-width: 0;
   }
 
   .now-playing-stack.is-stacked:hover:not(:has(.now-playing-icon-btn:hover))
