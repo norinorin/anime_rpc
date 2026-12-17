@@ -12,7 +12,6 @@ export function registerConfigPanel(Alpine) {
     },
 
     selectPoller(id) {
-      this.pollerDropdownOpen = false;
       Alpine.store("daemon").selectPoller(id);
     },
   }));
