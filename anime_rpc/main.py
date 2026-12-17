@@ -2,11 +2,12 @@ import asyncio
 import errno
 import signal
 import sys
+import time
 from collections.abc import Awaitable, Callable, Coroutine
 from contextlib import suppress
 from pathlib import Path
 from queue import Empty as QueueEmptyError
-from typing import Any
+from typing import Any, Literal, cast
 
 import aiohttp
 from aiohttp.web_app import Application
@@ -25,17 +26,45 @@ from anime_rpc.metadata_providers import (
 from anime_rpc.pollers import BasePoller
 from anime_rpc.presence import Presence, UpdateFlag
 from anime_rpc.social_sdk import Discord
-from anime_rpc.states import State, get_states_logger, validate_state
+from anime_rpc.states import (
+    State,
+    WatchingState,
+    get_states_logger,
+    normalise_speed,
+    validate_state,
+)
 from anime_rpc.timer import Timer
 from anime_rpc.trackers.base_tracker import BaseTracker, delete_tracker_token
 from anime_rpc.ux import get_logger, init_logging
-from anime_rpc.webserver import get_app, start_app
+from anime_rpc.webserver import NowPlayingPayload, OriginSnapshot, get_app, start_app
 
 # fetch vars every 1 second
 POLLING_INTERVAL = 1.0
 REQUEST_TIMEOUT = 10.0
 
 _LOGGER = get_logger("main")
+
+_SnapshotCompareKey = Literal[
+    "active",
+    "watching_state",
+    "title",
+    "episode",
+    "episode_title",
+    "image_url",
+    "url",
+    "disable_tracking",
+]
+_SNAPSHOT_COMPARE_KEYS: tuple[_SnapshotCompareKey, ...] = (
+    "active",
+    "watching_state",
+    "title",
+    "episode",
+    "episode_title",
+    "image_url",
+    "url",
+    "disable_tracking",
+)
+BroadcastRecord = dict[str, OriginSnapshot]
 
 
 async def poll_player(
@@ -134,46 +163,228 @@ async def poll_player(
             await asyncio.wait_for(event.wait(), timeout=POLLING_INTERVAL)
 
 
+def _is_inactive_state(state: State) -> bool:
+    return len(state) <= 1 or state.get("watching_state") == WatchingState.STOPPED
+
+
+def _build_origin_snapshot(
+    state: State,
+    raw_state: State,
+    *,
+    active_origin: str,
+    local_origins: set[str],
+    now_ms: int,
+    speed: float | None,
+) -> OriginSnapshot:
+    origin = state.get("origin", "")
+    watching = state.get("watching_state", WatchingState.NOT_AVAILABLE)
+    return OriginSnapshot(
+        origin=origin,
+        display_name=state.get("display_name") or origin,
+        is_local=origin in local_origins,
+        active=origin == active_origin,
+        watching_state=int(watching),
+        title=state.get("title", ""),
+        episode=str(state.get("episode", "")),
+        episode_title=state.get("episode_title"),
+        position=int(state.get("position", 0)),
+        duration=int(state.get("duration", 0)),
+        image_url=state.get("image_url", ""),
+        url=state.get("url", ""),
+        rewatching=bool(state.get("rewatching", False)),
+        disable_tracking=bool(state.get("disable_tracking", False)),
+        updated_at=now_ms,
+        speed=normalise_speed(speed),
+        raw={k: (int(v) if isinstance(v, WatchingState) else v) for k, v in raw_state.items()},
+    )
+
+
+def _should_emit_now_playing(
+    last_broadcast: BroadcastRecord | None,
+    curr_snapshots: dict[str, OriginSnapshot],
+    flags: UpdateFlag,
+) -> bool:
+    if last_broadcast is None or bool(flags & UpdateFlag.SEEKING):
+        _LOGGER.debug(
+            "NP emit: init=%s seeking=%s", last_broadcast is None, bool(flags & UpdateFlag.SEEKING)
+        )
+        return True
+
+    if tuple(curr_snapshots) != tuple(last_broadcast):
+        _LOGGER.debug(
+            "NP emit: origins changed %s -> %s",
+            tuple(last_broadcast),
+            tuple(curr_snapshots),
+        )
+        return True
+
+    for orig, snap in curr_snapshots.items():
+        prev = last_broadcast[orig]
+        changes = [
+            f"{k}={prev[k]!r}->{snap[k]!r}" for k in _SNAPSHOT_COMPARE_KEYS if snap[k] != prev[k]
+        ]
+        if abs(snap["speed"] - prev["speed"]) >= 0.05:
+            changes.append(f"speed={prev['speed']}->{snap['speed']}")
+
+        if changes:
+            _LOGGER.debug("NP emit [%s]: changed (%s)", orig, ", ".join(changes))
+            return True
+
+        if snap["watching_state"] == WatchingState.PLAYING:
+            elapsed_ms = max(0, snap["updated_at"] - prev["updated_at"])
+            expected_pos = prev["position"] + elapsed_ms * prev["speed"]
+            if abs(snap["position"] - expected_pos) > 1_500:
+                _LOGGER.debug(
+                    "NP emit [%s]: drift pos=%d expected=%.0f raw=%s upd_dt=%d speed=%s",
+                    orig,
+                    snap["position"],
+                    expected_pos,
+                    snap["raw"].get("position"),
+                    elapsed_ms,
+                    snap["speed"],
+                )
+                return True
+
+    return False
+
+
+async def _publish_now_playing(
+    app: Application | None,
+    active_state: State | None,
+    active_origin: str,
+    last_broadcast: BroadcastRecord | None,
+    metadata_providers: dict[str, BaseMetadataProvider],
+    event: asyncio.Event,
+    *,
+    flags: UpdateFlag | None = None,
+) -> BroadcastRecord | None:
+    if not app:
+        return last_broadcast
+
+    now_ms = int(time.time() * 1000)
+    origin_states: dict[str, State] = app["origin_states"]
+    local_origins = set(app["pollers"].keys())
+    flags = flags or UpdateFlag(0)
+
+    snapshots: list[OriginSnapshot] = []
+    for orig, raw in origin_states.items():
+        if orig == active_origin and active_state:
+            enriched = active_state
+        else:
+            enriched = await _enrich_state(State(raw), metadata_providers, event)
+
+        snapshots.append(
+            _build_origin_snapshot(
+                enriched,
+                raw,
+                active_origin=active_origin,
+                local_origins=local_origins,
+                now_ms=app["origin_updated_at"][orig],
+                speed=raw.get("speed"),
+            )
+        )
+
+    snapshots.sort(key=lambda item: (not item["active"], item["origin"]))
+
+    active_snapshot = next((s for s in snapshots if s["active"]), None)
+    curr_snapshots = {s["origin"]: s for s in snapshots}
+
+    if not _should_emit_now_playing(last_broadcast, curr_snapshots, flags):
+        return last_broadcast
+
+    payload = NowPlayingPayload(active=active_snapshot, origins=snapshots, server_time=now_ms)
+    app["now_playing"] = payload
+    for cq in app["now_playing_clients"]:
+        cq.put_nowait(payload)
+
+    return curr_snapshots
+
+
+async def _enrich_state(
+    state: State,
+    metadata_providers: dict[str, BaseMetadataProvider],
+    event: asyncio.Event,
+) -> State:
+    url = state.get("url", "")
+    for provider in metadata_providers.values():
+        if not provider.extract_id(url):
+            continue
+
+        if CLI_ARGS.fetch_episode_titles:
+            state = await wait(provider.update_episode_title_in(state), event)
+
+        state = await wait(provider.update_missing_metadata_in(state), event)
+        break
+
+    return state
+
+
 async def drain_queue(
     event: asyncio.Event,
     queue: asyncio.Queue[State],
     queue_getter: Callable[[], Awaitable[State]],
     last_origin: str,
     last_state: State,
-) -> tuple[State | None, str]:
+    app: Application | None = None,
+) -> tuple[State | None, str, bool]:
     try:
         first_state = await wait(queue_getter(), event)
     except TimeoutError:
-        first_state = State({**last_state, "origin": last_origin})
+        return (
+            State({**last_state, "origin": last_origin}) if last_origin else None,
+            last_origin,
+            True,
+        )
 
     batch: list[State] = [first_state]
     while not queue.empty():
         batch.append(queue.get_nowait())
 
-    origin = last_origin
-    state = None
+    now_ms = int(time.time() * 1000)
+    origin: str = last_origin
+    state: State | None = None
 
     for s in batch:
         s_origin = s.get("origin", "")
         if not s_origin:
             continue
 
-        is_empty = len(s) <= 1
+        is_empty = _is_inactive_state(s)
 
-        if not is_empty and not origin:
+        if is_empty:
+            if app:
+                app["origin_states"].pop(s_origin, None)
+                app["origin_updated_at"].pop(s_origin, None)
+
+            if s_origin == origin:
+                origin = ""
+                if app and app["origin_states"]:
+                    # promote the next waiting origin immediately
+                    next_origin = next(iter(app["origin_states"]))
+                    origin = next_origin
+                    state = State(app["origin_states"][next_origin])
+                else:
+                    state = State(origin=s_origin)
+            continue
+
+        if app:
+            is_preferred = app.get("preferred_origin") == s_origin
+            is_requeued_select = is_preferred and app["origin_states"].get(s_origin) == s
+            if not is_requeued_select or s_origin not in app["origin_updated_at"]:
+                app["origin_updated_at"][s_origin] = now_ms
+            app["origin_states"][s_origin] = State(s)
+
+            if is_preferred:
+                origin = s_origin
+                app["preferred_origin"] = None
+
+        if not origin:
             origin = s_origin
 
-        # since multiple pollers can be used, one of them may return empty states,
-        # which will interrupt an "active" poller, i.e., clear its presence.
-        # ensure that exactly only one origin can occupy the rich presence at a time.
         if s_origin == origin:
             state = s
-            # if last_state is empty
-            # it's given up control
-            if is_empty:
-                origin = ""
 
-    return state, origin
+    return state, cast(str, origin), False
 
 
 async def consumer_loop(
@@ -182,6 +393,7 @@ async def consumer_loop(
     metadata_providers: dict[str, BaseMetadataProvider],
     discord: Discord,
     tracker: BaseTracker | None,
+    app: Application | None = None,
 ) -> None:
     presence = Presence(discord)
     timer = Timer()
@@ -191,6 +403,7 @@ async def consumer_loop(
     last_origin: str = ""
     flags = UpdateFlag(0)
     tracker_tasks: set[asyncio.Task[None]] = set()
+    last_broadcast: BroadcastRecord | None = None
 
     def _queue_get_with_timeout() -> Coroutine[Any, Any, State]:
         return asyncio.wait_for(queue.get(), timeout=1)
@@ -200,56 +413,54 @@ async def consumer_loop(
 
     try:
         while not event.is_set():
-            state, last_origin = await drain_queue(event, queue, queue_get, last_origin, last_state)
+            state, last_origin, timed_out = await drain_queue(
+                event, queue, queue_get, last_origin, last_state, app
+            )
 
-            if state is None:
-                continue
+            if state is not None:
+                states_logger.send(state)
+                state = await _enrich_state(state, metadata_providers, event)
 
-            states_logger.send(state)
+                if state and not validate_state(state):
+                    _LOGGER.debug("Invalid state received: %s", state)
+                    _LOGGER.debug("Overriding invalid state with an empty one...")
+                    state = State()
 
-            url = state.get("url", "")
-            for provider in metadata_providers.values():
-                # the naming may be unclear but this checks if the provider can
-                # handle the url
-                if not provider.extract_id(url):
-                    continue
+                if tracker:
+                    task = asyncio.create_task(tracker.update(State(state)))
+                    tracker_tasks.add(task)
+                    task.add_done_callback(tracker_tasks.discard)
 
-                if CLI_ARGS.fetch_episode_titles:
-                    state = await wait(provider.update_episode_title_in(state), event)
+                    if (
+                        api_rewatching := await wait(
+                            tracker.get_rewatching(
+                                state.get("url"),
+                                disabled=bool(state.get("disable_tracking")),
+                            ),
+                            event,
+                        )
+                    ) is not None:
+                        state["rewatching"] = api_rewatching
 
-                state = await wait(provider.update_missing_metadata_in(state), event)
-                break
+                flags = timer.tick(state, flags)
 
-            if state and not validate_state(state):
-                _LOGGER.debug("Invalid state received: %s", state)
-                _LOGGER.debug("Overriding invalid state with an empty one...")
-                state = State()
+                try:
+                    last_state = await presence.update(state, last_state, flags=flags)
+                except Exception as e:
+                    _LOGGER.exception("Failed to update presence: %s", e)
+                    event.set()
+                    break
 
-            if tracker:
-                task = asyncio.create_task(tracker.update(State(state)))
-                tracker_tasks.add(task)
-                task.add_done_callback(tracker_tasks.discard)
-
-                if (
-                    api_rewatching := await wait(
-                        tracker.get_rewatching(
-                            state.get("url"),
-                            disabled=bool(state.get("disable_tracking")),
-                        ),
-                        event,
-                    )
-                ) is not None:
-                    state["rewatching"] = api_rewatching
-
-            flags = timer.tick(state, flags)
-
-            try:
-                last_state = await presence.update(state, last_state, flags=flags)
-            except Exception as e:
-                _LOGGER.exception("Failed to update presence: %s", e)
-                event.set()
-                break
-
+            if not timed_out:
+                last_broadcast = await _publish_now_playing(
+                    app,
+                    last_state if last_origin else None,
+                    last_origin,
+                    last_broadcast,
+                    metadata_providers,
+                    event,
+                    flags=flags,
+                )
             flags = UpdateFlag(0)
     finally:
         for task in tracker_tasks:
@@ -298,7 +509,7 @@ async def async_main() -> None:
 
         tasks.append(
             asyncio.create_task(
-                consumer_loop(event, queue, metadata_providers, discord, tracker),
+                consumer_loop(event, queue, metadata_providers, discord, tracker, app),
                 name="consumer",
             )
         )

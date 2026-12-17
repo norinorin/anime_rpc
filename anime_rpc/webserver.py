@@ -7,7 +7,7 @@ import shutil
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 import aiohttp_cors
 from aiohttp.web_response import json_response
@@ -39,6 +39,32 @@ from anime_rpc.metadata_providers import BaseMetadataProvider
 from anime_rpc.states import State, WatchingState
 
 _LOGGER = get_logger("webserver")
+
+
+class OriginSnapshot(TypedDict):
+    origin: str
+    display_name: str
+    is_local: bool
+    active: bool
+    watching_state: int
+    title: str
+    episode: str
+    episode_title: str | None
+    position: int
+    duration: int
+    image_url: str
+    url: str
+    rewatching: bool
+    disable_tracking: bool
+    updated_at: int
+    speed: float
+    raw: dict[str, Any]
+
+
+class NowPlayingPayload(TypedDict):
+    active: OriginSnapshot | None
+    origins: list[OriginSnapshot]
+    server_time: int
 
 
 def _build_picker_cmd() -> list[str]:
@@ -104,7 +130,9 @@ def ws_handler(
         await resp.prepare(request)
         await resp.send_str("Hello!")
 
+        ws_clients: dict[str, set[WebSocketResponse]] = request.app["ws_clients"]
         origin: str = "web"
+        registered_origin: str | None = None
 
         try:
             async for msg in resp:
@@ -119,17 +147,102 @@ def ws_handler(
                         )
                     assert "origin" in data
                     origin = data["origin"]
+
+                    if registered_origin != origin:
+                        if registered_origin and registered_origin in ws_clients:
+                            ws_clients[registered_origin].discard(resp)
+                        ws_clients.setdefault(origin, set()).add(resp)
+                        registered_origin = origin
+
                     await queue.put(data)
                     continue
 
                 break
         finally:
-            # clear presence
-            await queue.put(State(origin=origin))
+            if registered_origin and registered_origin in ws_clients:
+                ws_clients[registered_origin].discard(resp)
+                if not ws_clients[registered_origin]:
+                    del ws_clients[registered_origin]
+
+            # only clear presence if no replacement socket for this origin is active
+            if registered_origin and registered_origin not in ws_clients:
+                await queue.put(State(origin=registered_origin))
 
         return resp
 
     return wrapper
+
+
+async def now_playing_sse_handler(request: Request) -> StreamResponse:
+    response = StreamResponse(
+        status=200,
+        headers={
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+    await response.prepare(request)
+
+    clients: list[asyncio.Queue[NowPlayingPayload | None]] = request.app["now_playing_clients"]
+    client_queue: asyncio.Queue[NowPlayingPayload | None] = asyncio.Queue()
+    clients.append(client_queue)
+
+    await response.write(f"data: {json.dumps(request.app['now_playing'])}\n\n".encode())
+
+    try:
+        while (data := await client_queue.get()) is not None:
+            await response.write(f"data: {json.dumps(data)}\n\n".encode())
+    except (asyncio.CancelledError, ConnectionResetError):
+        pass
+    finally:
+        if client_queue in clients:
+            clients.remove(client_queue)
+
+    return response
+
+
+async def now_playing_clear_handler(request: Request) -> Response:
+    try:
+        data: dict[str, str] = await request.json()
+    except json.JSONDecodeError:
+        return json_response({"error": "Invalid JSON body"}, status=400)
+
+    if not isinstance(data, dict) or not data.get("origin"):
+        return json_response({"error": "Missing origin field"}, status=400)
+
+    target_origin = str(data["origin"])
+    queue: asyncio.Queue[State] = request.app["state_queue"]
+
+    # close any open WebSocket sessions for this origin so orphaned clients stay cleared
+    ws_clients: dict[str, set[WebSocketResponse]] = request.app["ws_clients"]
+    for ws in list(ws_clients.pop(target_origin, set())):
+        await ws.close(code=1000, message=b"Presence cleared from WebUI")
+
+    await queue.put(State(origin=target_origin))
+    return json_response({"status": "ok"})
+
+
+async def now_playing_select_handler(request: Request) -> Response:
+    try:
+        data: dict[str, str] = await request.json()
+    except json.JSONDecodeError:
+        return json_response({"error": "Invalid JSON body"}, status=400)
+
+    if not isinstance(data, dict) or not data.get("origin"):
+        return json_response({"error": "Missing origin field"}, status=400)
+
+    target_origin = str(data["origin"])
+    origin_states: dict[str, State] = request.app["origin_states"]
+    cached = origin_states.get(target_origin)
+    if not cached:
+        return json_response({"error": f"Origin '{target_origin}' is not active"}, status=404)
+
+    request.app["preferred_origin"] = target_origin
+    queue: asyncio.Queue[State] = request.app["state_queue"]
+    await queue.put(State(cached))
+    return json_response({"status": "ok"})
 
 
 async def search_handler(request: Request) -> Response:
@@ -355,6 +468,13 @@ async def _on_shutdown(app: Application) -> None:
     for queue in app.get("sse_clients", []):
         await queue.put(None)
 
+    for queue in app.get("now_playing_clients", []):
+        await queue.put(None)
+
+    for sockets in {**app.get("ws_clients", {})}.values():
+        for ws in list(sockets):
+            await ws.close(code=1001, message=b"Server shutting down")
+
     if tracker := app.get("tracker"):
         tracker.close()
 
@@ -375,6 +495,13 @@ async def get_app(
     }
     app["tracker"] = tracker
     app["browse_lock"] = asyncio.Lock()
+    app["state_queue"] = queue
+    app["ws_clients"] = {}
+    app["origin_states"] = {}
+    app["origin_updated_at"] = {}
+    app["preferred_origin"] = None
+    app["now_playing_clients"] = []
+    app["now_playing"] = NowPlayingPayload({"active": None, "origins": [], "server_time": 0})
 
     app.on_response_prepare.append(_ensure_static_mime_types)
     app.on_shutdown.append(_on_shutdown)
@@ -395,6 +522,9 @@ async def get_app(
     app.router.add_get("/tracker/events", tracker_sse_handler)
     app.router.add_post("/tracker/undo", tracker_undo_handler)
     app.router.add_post("/tracker/refresh", tracker_refresh_handler)
+    app.router.add_get("/now-playing/events", now_playing_sse_handler)
+    app.router.add_post("/now-playing/clear", now_playing_clear_handler)
+    app.router.add_post("/now-playing/select", now_playing_select_handler)
     cors = aiohttp_cors.setup(
         app,
         defaults={

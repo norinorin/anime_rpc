@@ -5,6 +5,7 @@ export function bindKeyboardShortcuts(Alpine) {
     const ui = Alpine.store("ui");
     const config = Alpine.store("config");
     const search = Alpine.store("search");
+    const nowPlaying = Alpine.store("nowPlaying");
 
     const key = e.key.toLowerCase();
     const isCmdOrCtrl = e.metaKey || e.ctrlKey;
@@ -52,6 +53,11 @@ export function bindKeyboardShortcuts(Alpine) {
     }
 
     if (e.key === "Escape") {
+      if (nowPlaying.switcherOpen) {
+        e.preventDefault();
+        nowPlaying.switcherOpen = false;
+        return;
+      }
       if (search.hoveredIndex !== null) {
         e.preventDefault();
         search.hoveredIndex = null;

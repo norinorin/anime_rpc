@@ -76,8 +76,38 @@
     <path d="M16 16h5v5" />
   </symbol>
 
+  <symbol id="icon-close" viewBox="0 -960 960 960" fill="currentColor">
+    <path
+      d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"
+    />
+  </symbol>
+
   <symbol id="icon-chevron-down" viewBox="0 -960 960 960" fill="currentColor">
     <path d="M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z" />
   </symbol>
 
+  <symbol id="icon-check" viewBox="0 -960 960 960" fill="currentColor">
+    <path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z" />
+  </symbol>
+
+  <symbol id="icon-desktop" viewBox="0 -960 960 960" fill="currentColor">
+    <path
+      d="M320-120v-80h80v-80H160q-33 0-56.5-23.5T80-360v-400q0-33 23.5-56.5T160-840h640q33 0 56.5 23.5T880-760v400q0 33-23.5 56.5T800-280H560v80h80v80H320ZM160-360h640v-400H160v400Zm0 0v-400 400Z"
+    />
+  </symbol>
+
+  <symbol id="icon-hub" viewBox="0 -960 960 960" fill="currentColor">
+    <path
+      d="M480-80q-50 0-85-35t-35-85q0-23 8-43t22-36l-96-96q-16 14-36 22t-43 8q-50 0-85-35t-35-85q0-50 35-85t85-35q23 0 43 8t36 22l96-96q-14-16-22-36t-8-43q0-50 35-85t85-35q50 0 85 35t35 85q0 23-8 43t-22 36l96 96q16-14 36-22t43-8q50 0 85 35t35 85q0 50-35 85t-85 35q-23 0-43-8t-36-22l-96 96q14 16 22 36t8 43q0 50-35 85t-85 35Z"
+    />
+  </symbol>
+
+  <symbol id="icon-source-network" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="5" r="3" />
+    <circle cx="5" cy="19" r="3" />
+    <circle cx="19" cy="19" r="3" />
+    <path d="m10.5 7.5-4 8.5" />
+    <path d="m13.5 7.5 4 8.5" />
+    <path d="M8 19h8" />
+  </symbol>
 </svg>

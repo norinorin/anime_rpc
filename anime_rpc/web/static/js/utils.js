@@ -172,6 +172,15 @@ export function kbdText(shortcut) {
     .replace(/\+/g, "");
 }
 
+export function formatDuration(ms) {
+  const totalSec = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${mins}:${pad(secs)}`;
+}
+
 export const utils = {
   PROVIDERS,
   formatProvider,
@@ -192,6 +201,7 @@ export const utils = {
   marqueeHtml,
   isMac,
   kbdText,
+  formatDuration,
 };
 
 export function registerUtilsMagic(Alpine) {
