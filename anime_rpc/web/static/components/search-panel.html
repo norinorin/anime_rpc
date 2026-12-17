@@ -1,7 +1,7 @@
 <div
   x-data="searchPanel()"
   x-show="$store.ui.view === 'search'"
-  class="flex-1 md:!flex flex flex-col pt-8 md:pt-6 pb-5 px-0 h-full overflow-hidden min-w-0"
+  class="flex-1 md:flex! flex flex-col pt-8 md:pt-6 pb-5 px-0 h-full overflow-hidden min-w-0"
 >
   <div class="px-6 flex items-center justify-between mb-4 flex-none">
     <div class="flex items-center gap-2">
@@ -53,7 +53,7 @@
           @input="$store.search.hoveredIndex = null"
           @keydown.enter="$store.search.executeSearch()"
           placeholder="Search title..."
-          class="rpc-input border-none py-1 flex-1"
+          class="rpc-input-bare py-1 flex-1"
         />
       </div>
       <button
@@ -96,7 +96,7 @@
         >
           <img
             :src="res.image_url"
-            class="w-12 h-18 bg-surface-card rounded-md object-cover flex-shrink-0"
+            class="w-12 h-18 bg-surface-card rounded-md object-cover shrink-0"
           />
 
           <div class="flex-1 flex flex-col justify-between overflow-hidden">
@@ -108,7 +108,7 @@
                 x-html="$utils.marqueeHtml(res.title, { classNames: 'text-sm font-bold leading-snug' })"
               ></div>
               <span
-                class="text-sm font-bold flex-shrink-0 tabular-nums"
+                class="text-sm font-bold shrink-0 tabular-nums"
                 :class="$store.search.hoveredIndex === index ? 'text-white' : 'text-status-success'"
                 :style="$store.search.hoveredIndex === index ? '' : { color: $utils.getScoreColor(res.score) }"
                 x-text="res.score ? (res.score / 10).toFixed(2) + ' ★' : 'N/A'"

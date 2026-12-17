@@ -1,52 +1,22 @@
-@utility rpc-input {
-  @apply bg-transparent border-b border-line focus:border-brand-blue text-sm py-1.5 outline-none transition-colors text-white placeholder-content-subtle;
+@keyframes np-paused-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
 }
 
 @layer components {
-  .rpc-card {
-    @apply bg-surface-card rounded-3xl border border-line/50;
-  }
-
-  .rpc-card-item {
-    @apply bg-surface-item rounded-2xl border border-line/40;
-  }
-
-  .rpc-input {
-    @apply bg-transparent border-b border-line focus:border-brand-blue text-sm py-1.5 outline-none transition-colors text-white placeholder-content-subtle;
-  }
-
-  .rpc-toggle {
-    @apply relative w-9 h-5 rounded-full p-0.5 transition-colors;
-  }
-
-  .rpc-toggle-knob {
-    @apply w-4 h-4 bg-white rounded-full transition-transform;
-  }
-
-  .rpc-btn-secondary {
-    @apply px-2.5 py-1 rounded-lg text-xs font-medium bg-surface-elevated hover:bg-brand-blue text-white border border-line transition-colors disabled:opacity-50;
-  }
-
-  .rpc-badge {
-    @apply inline-block text-[10px] leading-none tracking-wider px-1.5 py-0.5 rounded border border-line text-content-muted;
-  }
-
-  .rpc-stepper-btn {
-    @apply w-6 h-6 rounded-md bg-surface-elevated hover:bg-brand-blue text-content-muted hover:text-white border border-line flex items-center justify-center text-xs font-bold transition-colors;
-  }
-
-  .rpc-number-input {
-    @apply rpc-input w-14 text-center tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none;
-  }
-
   .now-playing-collapse {
     display: grid;
     grid-template-rows: 0fr;
     opacity: 0;
     transition:
-      grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      grid-template-rows 280ms var(--ease-smooth),
       opacity 220ms ease,
-      margin-bottom 280ms cubic-bezier(0.22, 1, 0.36, 1);
+      margin-bottom 280ms var(--ease-smooth);
   }
 
   .now-playing-collapse.is-open {
@@ -65,15 +35,15 @@
   }
 
   .now-playing-card {
-    --np-tint: var(--np-seed, var(--color-blue));
-    background-color: color-mix(in oklch, var(--np-tint) 22%, var(--bg-card));
-    border-color: color-mix(
+    --np-tint: var(--np-seed, var(--color-brand-blue));
+    background-color: color-mix(
       in oklch,
-      var(--np-tint) 36%,
-      var(--border-default)
+      var(--np-tint) 22%,
+      var(--color-surface-card)
     );
+    border-color: color-mix(in oklch, var(--np-tint) 36%, var(--color-line));
     transition:
-      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 280ms var(--ease-smooth),
       box-shadow 280ms ease,
       background-color 300ms ease,
       border-color 300ms ease;
@@ -100,7 +70,7 @@
     inset: 0;
     background: linear-gradient(
       90deg,
-      color-mix(in oklch, var(--np-tint) 24%, var(--bg-card)) 0%,
+      color-mix(in oklch, var(--np-tint) 24%, var(--color-surface-card)) 0%,
       color-mix(in oklch, var(--np-tint) 16%, rgba(12, 12, 14, 0.72)) 58%,
       rgba(10, 10, 12, 0.45) 100%
     );
@@ -184,8 +154,8 @@
       0 0 0 2px rgba(0, 0, 0, 0.35),
       0 0 8px color-mix(in oklch, var(--np-tint) 55%, transparent);
     transition:
-      width 180ms cubic-bezier(0.22, 1, 0.36, 1),
-      height 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 180ms var(--ease-smooth),
+      height 180ms var(--ease-smooth),
       border-radius 180ms ease,
       background-color 220ms ease,
       box-shadow 220ms ease,
@@ -205,7 +175,7 @@
     opacity: 0;
     transition:
       opacity 160ms ease,
-      transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+      transform 180ms var(--ease-smooth);
   }
 
   .now-playing-thumb::before {
@@ -216,7 +186,6 @@
     right: 2px;
   }
 
-  /* Paused state: cooled artwork, flat thinner bar, || notch */
   .now-playing-card.is-paused .now-playing-artwork {
     filter: saturate(0.32) brightness(0.8);
     opacity: 0.48;
@@ -247,7 +216,6 @@
     transform: translateY(-50%) scaleY(1);
   }
 
-  /* Ended state: flat track, no thumb */
   .now-playing-card.is-ended .now-playing-fill {
     background-color: color-mix(in oklch, var(--np-tint) 32%, #71717a);
     box-shadow: none;
@@ -255,16 +223,6 @@
 
   .now-playing-card.is-ended .now-playing-thumb {
     opacity: 0;
-  }
-
-  @keyframes np-paused-pulse {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.55;
-    }
   }
 
   .now-playing-modal-card {
@@ -318,7 +276,7 @@
     border: 1px solid rgba(255, 255, 255, 0.18);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
     transform: translate3d(0, 3px, 0);
-    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 200ms var(--ease-smooth);
   }
 
   .now-playing-stack.is-stacked:hover:not(:has(.now-playing-icon-btn:hover))
@@ -360,21 +318,25 @@
   .now-playing-stack-peek-deep {
     transform-origin: center bottom;
     transition:
-      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 280ms var(--ease-smooth),
       background-color 220ms ease,
       border-color 220ms ease,
       box-shadow 260ms ease;
   }
 
   .now-playing-stack-peek {
-    background-color: color-mix(in oklch, var(--bg-elevated) 85%, #000000);
-    border-color: color-mix(in oklch, var(--border-default) 85%, #ffffff 12%);
+    background-color: color-mix(
+      in oklch,
+      var(--color-surface-elevated) 85%,
+      #000000
+    );
+    border-color: color-mix(in oklch, var(--color-line) 85%, #ffffff 12%);
     transform: translate3d(0, 0, 0);
   }
 
   .now-playing-stack-peek-deep {
     background-color: #0d0d0f;
-    border-color: color-mix(in oklch, var(--border-default) 60%, transparent);
+    border-color: color-mix(in oklch, var(--color-line) 60%, transparent);
     transform: translate3d(0, 0, 0);
   }
 
@@ -390,34 +352,38 @@
 
   .now-playing-stack.is-stacked:hover .now-playing-stack-peek,
   .now-playing-stack.is-stacked:focus-within .now-playing-stack-peek {
-    background-color: color-mix(in oklch, var(--bg-elevated) 92%, #ffffff 6%);
-    border-color: color-mix(in oklch, var(--border-default) 65%, #ffffff 24%);
+    background-color: color-mix(
+      in oklch,
+      var(--color-surface-elevated) 92%,
+      #ffffff 6%
+    );
+    border-color: color-mix(in oklch, var(--color-line) 65%, #ffffff 24%);
     box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4);
   }
 
   .now-playing-stack.is-stacked:hover .now-playing-stack-peek-deep,
   .now-playing-stack.is-stacked:focus-within .now-playing-stack-peek-deep {
-    border-color: color-mix(in oklch, var(--border-default) 75%, #ffffff 16%);
+    border-color: color-mix(in oklch, var(--color-line) 75%, #ffffff 16%);
   }
 
   @media (prefers-reduced-motion: no-preference) {
     .now-playing-stack.is-stacked:hover .now-playing-card,
     .now-playing-stack.is-stacked:focus-within .now-playing-card {
       transform: translate3d(-2px, -2px, 0) rotate(-0.9deg);
-      transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+      transition-timing-function: var(--ease-spring);
     }
 
     .now-playing-stack.is-stacked:hover .now-playing-stack-peek,
     .now-playing-stack.is-stacked:focus-within .now-playing-stack-peek {
       transform: translate3d(0, -1px, 0) rotate(0.7deg);
-      transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+      transition-timing-function: var(--ease-spring);
       transition-delay: 20ms;
     }
 
     .now-playing-stack.is-stacked:hover .now-playing-stack-peek-deep,
     .now-playing-stack.is-stacked:focus-within .now-playing-stack-peek-deep {
       transform: translate3d(0, -1px, 0) rotate(1.6deg);
-      transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+      transition-timing-function: var(--ease-spring);
       transition-delay: 40ms;
     }
 

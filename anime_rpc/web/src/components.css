@@ -1,0 +1,112 @@
+@keyframes marquee-loop {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@layer components {
+  .rpc-card {
+    @apply bg-surface-card rounded-3xl border border-line/50;
+  }
+
+  .rpc-card-item {
+    @apply bg-surface-item rounded-2xl border border-line/40;
+  }
+
+  .rpc-input-bare {
+    @apply rpc-input;
+    border-bottom: none;
+  }
+
+  .rpc-toggle {
+    @apply relative w-9 h-5 rounded-full p-0.5 transition-colors;
+  }
+
+  .rpc-toggle-knob {
+    @apply w-4 h-4 bg-white rounded-full transition-transform;
+  }
+
+  .rpc-btn-secondary {
+    @apply px-2.5 py-1 rounded-lg text-xs font-medium bg-surface-elevated hover:bg-brand-blue text-white border border-line transition-colors disabled:opacity-50;
+  }
+
+  .rpc-badge {
+    @apply inline-block text-[10px] leading-none tracking-wider px-1.5 py-0.5 rounded border border-line text-content-muted;
+  }
+
+  .rpc-stepper-btn {
+    @apply w-6 h-6 rounded-md bg-surface-elevated hover:bg-brand-blue text-content-muted hover:text-white border border-line flex items-center justify-center text-xs font-bold transition-colors;
+  }
+
+  .rpc-number-input {
+    @apply rpc-input w-14 text-center tabular-nums;
+    appearance: textfield;
+
+    &::-webkit-outer-spin-button,
+    &::-webkit-inner-spin-button {
+      appearance: none;
+    }
+  }
+
+  .marquee-track {
+    width: 100%;
+  }
+
+  .marquee-item {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    width: 100%;
+  }
+
+  .marquee-duplicate {
+    display: none;
+  }
+
+  .group:hover .marquee-track,
+  .card-active .marquee-track,
+  .marquee-track.marquee-auto {
+    width: max-content;
+    animation: marquee-loop 8s linear infinite;
+  }
+
+  .group:hover .marquee-item,
+  .card-active .marquee-item,
+  .marquee-track.marquee-auto .marquee-item {
+    overflow: visible;
+    text-overflow: clip;
+    width: auto;
+  }
+
+  .group:hover .marquee-duplicate,
+  .card-active .marquee-duplicate,
+  .marquee-track.marquee-auto .marquee-duplicate {
+    display: block;
+  }
+
+  .kbd-tooltip {
+    pointer-events: none;
+    position: absolute;
+    left: 50%;
+    translate: -50% 0;
+    opacity: 0;
+    transition: opacity 150ms ease;
+    padding: 0.125rem 0.375rem;
+    font-size: 10px;
+    font-family: var(--font-mono);
+    background-color: var(--color-surface-elevated);
+    color: var(--color-content-muted);
+    border: 1px solid var(--color-line-tooltip);
+    border-radius: 0.25rem;
+    white-space: nowrap;
+    z-index: 99;
+  }
+
+  .group:hover .kbd-tooltip,
+  .group:focus-within .kbd-tooltip {
+    opacity: 1;
+  }
+}

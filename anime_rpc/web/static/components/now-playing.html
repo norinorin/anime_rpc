@@ -12,7 +12,7 @@
         <div
           x-show="$store.nowPlaying.origins.length > 2"
           aria-hidden="true"
-          class="now-playing-stack-peek-deep pointer-events-none absolute top-3 left-3 right-0 bottom-0 z-[1] rounded-3xl border"
+          class="now-playing-stack-peek-deep pointer-events-none absolute top-3 left-3 right-0 bottom-0 z-1 rounded-3xl border"
         ></div>
 
         <button
@@ -21,7 +21,7 @@
           @click="$store.nowPlaying.switcherOpen = true"
           :title="`${$store.nowPlaying.origins.length} sources active — click to switch`"
           aria-label="Switch active playback source"
-          class="now-playing-stack-peek absolute top-1.5 left-1.5 z-[2] rounded-3xl border cursor-pointer"
+          class="now-playing-stack-peek absolute top-1.5 left-1.5 z-2 rounded-3xl border cursor-pointer"
           :class="$store.nowPlaying.origins.length > 2 ? 'right-1 bottom-1' : 'right-0 bottom-0'"
         ></button>
 

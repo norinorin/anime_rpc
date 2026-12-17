@@ -1,7 +1,7 @@
 <div
   x-data="configPanel()"
   x-show="$store.ui.view === 'config'"
-  class="flex-1 md:!flex md:w-[380px] md:min-w-[350px] md:max-w-[400px] md:flex-none flex flex-col pt-8 md:pt-6 pb-5 px-0 h-full overflow-hidden min-w-0"
+  class="flex-1 md:flex! md:w-[380px] md:min-w-[350px] md:max-w-[400px] md:flex-none flex flex-col pt-8 md:pt-6 pb-5 px-0 h-full overflow-hidden min-w-0"
 >
   <div class="px-6 mb-2 flex items-center gap-2 text-xs">
     <span
@@ -91,7 +91,7 @@
           type="button"
           @click="pollerDropdownOpen = !pollerDropdownOpen"
           :disabled="$store.daemon.sortedPollers.length === 0"
-          class="px-3 py-1.5 border border-content-subtle rounded-md text-xs text-content-muted hover:text-white disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:text-content-muted flex items-center gap-2 transition-colors"
+          class="px-3 py-1.5 border border-line-muted rounded-md text-xs text-content-muted hover:text-white disabled:opacity-50 disabled:hover:text-content-muted flex items-center gap-2 transition-colors"
         >
           <span
             x-text="$store.daemon.activePoller ? $store.daemon.activePoller.display_name : ($store.daemon.sortedPollers.length ? 'Select...' : 'None')"
@@ -116,7 +116,7 @@
             @click="selectPoller(id)"
             :disabled="!p.active"
             class="w-full text-left px-3 py-2 rounded-lg flex items-center justify-between text-xs transition-colors group"
-            :class="p.active ? 'hover:bg-brand-blue/20 text-white' : 'text-content-muted opacity-50 cursor-not-allowed'"
+            :class="p.active ? 'hover:bg-brand-blue/20 text-white' : 'text-content-muted opacity-50'"
           >
             <div class="flex items-center gap-2">
               <span
@@ -175,7 +175,7 @@
           @click="handleInputClick($event)"
           @auxclick.middle.prevent="handleMiddleClick()"
           placeholder="URL..."
-          class="rpc-input border-none flex-1"
+          class="rpc-input-bare flex-1"
           :class="{ 'hover:text-brand-blue hover:underline hover:cursor-pointer': isLinkActive }"
         />
         <button
@@ -252,7 +252,7 @@
         type="button"
         @click="if (!$store.config.isRewatchingManaged) $store.config.rewatching = !$store.config.rewatching"
         :disabled="$store.config.isRewatchingManaged"
-        class="group rpc-toggle disabled:opacity-50 disabled:cursor-not-allowed"
+        class="group rpc-toggle disabled:opacity-50"
         :class="$store.config.effectiveRewatching ? 'bg-brand-blue' : 'bg-content-subtle'"
       >
         <div
@@ -314,7 +314,7 @@
         </template>
       </div>
 
-      <div class="flex items-center gap-1.5 flex-shrink-0">
+      <div class="flex items-center gap-1.5 shrink-0">
         <button
           type="button"
           @click="$store.config.stepEpisodeOffset(-1)"

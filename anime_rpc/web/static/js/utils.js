@@ -54,9 +54,9 @@ export function trackerStatusBadgeClass(status) {
 }
 
 export function getScoreColor(score) {
-  if (!score) return "var(--text-subtle)";
+  if (!score) return "var(--color-content-subtle)";
   const percentage = Math.min(Math.max((score / 1000) * 100, 0), 100);
-  return `color-mix(in srgb, var(--color-success) ${percentage}%, var(--color-danger))`;
+  return `color-mix(in srgb, var(--color-status-success) ${percentage}%, var(--color-status-danger))`;
 }
 
 export function formatStatus(status) {

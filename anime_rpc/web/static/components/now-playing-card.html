@@ -25,7 +25,7 @@
       class="min-w-0 flex-1 flex items-center gap-1.5 text-[11px]"
       :title="$store.nowPlaying.itemSourceTitle(item)"
     >
-      <svg class="w-3.5 h-3.5 text-white/70 flex-shrink-0">
+      <svg class="w-3.5 h-3.5 text-white/70 shrink-0">
         <use :href="item.is_local ? '#icon-desktop' : '#icon-hub'" />
       </svg>
 
@@ -36,20 +36,20 @@
 
       <span
         x-show="item.watching_state === 1 && (!isMain || !$store.nowPlaying.ending)"
-        class="now-playing-pill now-playing-pill-paused flex-shrink-0"
+        class="now-playing-pill now-playing-pill-paused shrink-0"
       >
         Paused
       </span>
 
       <span
         x-show="isMain && $store.nowPlaying.ending"
-        class="now-playing-pill flex-shrink-0"
+        class="now-playing-pill shrink-0"
       >
         Ended
       </span>
     </div>
 
-    <div class="relative z-30 flex items-center gap-1 flex-shrink-0">
+    <div class="relative z-30 flex items-center gap-1 shrink-0">
       <button
         type="button"
         x-show="item.url"
@@ -94,7 +94,7 @@
       x-text="$store.nowPlaying.itemSubtitle(item)"
     ></p>
 
-    <div class="flex items-center gap-1 flex-shrink-0">
+    <div class="flex items-center gap-1 shrink-0">
       <span
         x-show="$store.nowPlaying.itemSpeedLabel(item)"
         title="Playback speed"
