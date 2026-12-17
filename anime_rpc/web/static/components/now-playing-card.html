@@ -1,0 +1,165 @@
+<img
+  x-show="item.image_url"
+  :src="item.image_url"
+  alt=""
+  aria-hidden="true"
+  class="now-playing-artwork pointer-events-none select-none"
+/>
+<div class="now-playing-scrim pointer-events-none"></div>
+<div
+  x-show="isMain && $store.nowPlaying.hasStack"
+  aria-hidden="true"
+  class="now-playing-switch-overlay pointer-events-none"
+>
+  <span class="now-playing-switch-label">
+    <svg class="w-3.5 h-3.5">
+      <use href="#icon-source-network" />
+    </svg>
+    Switch source
+  </span>
+</div>
+
+<div class="relative px-4 pt-3.5 pb-3 flex flex-col gap-1.5">
+  <div class="flex items-center justify-between gap-2">
+    <div
+      class="min-w-0 flex-1 flex items-center gap-1.5 text-[11px]"
+      :title="$store.nowPlaying.itemSourceTitle(item)"
+    >
+      <svg class="w-3.5 h-3.5 text-white/70 flex-shrink-0">
+        <use :href="item.is_local ? '#icon-desktop' : '#icon-hub'" />
+      </svg>
+
+      <span
+        class="font-semibold truncate now-playing-subtext"
+        x-text="item.display_name || item.origin"
+      ></span>
+
+      <span
+        x-show="item.watching_state === 1 && (!isMain || !$store.nowPlaying.ending)"
+        class="now-playing-pill now-playing-pill-paused flex-shrink-0"
+      >
+        Paused
+      </span>
+
+      <span
+        x-show="isMain && $store.nowPlaying.ending"
+        class="now-playing-pill flex-shrink-0"
+      >
+        Ended
+      </span>
+    </div>
+
+    <div class="relative z-30 flex items-center gap-1 flex-shrink-0">
+      <button
+        type="button"
+        x-show="item.url"
+        @click.stop="$utils.openUrl(item.url)"
+        title="Open media page"
+        aria-label="Open media page"
+        class="now-playing-icon-btn"
+      >
+        <svg class="w-3.5 h-3.5">
+          <use href="#icon-open-in-new" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        x-show="!item.is_local"
+        @click.stop="$store.nowPlaying.clearOrigin(item.origin)"
+        :disabled="$store.nowPlaying.clearingOrigin === item.origin"
+        :title="isMain ? 'Clear active presence' : 'Clear this source'"
+        :aria-label="isMain ? 'Clear active presence' : 'Clear this source'"
+        class="now-playing-icon-btn hover:text-status-danger disabled:opacity-50"
+      >
+        <svg class="w-3.5 h-3.5">
+          <use href="#icon-close" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="pr-10 min-w-0">
+    <h3
+      class="text-sm font-bold text-white leading-snug truncate"
+      :title="item.title"
+      x-text="item.title"
+    ></h3>
+  </div>
+
+  <div class="flex items-center justify-between gap-2 min-w-0">
+    <p
+      class="text-xs truncate now-playing-subtext"
+      :title="$store.nowPlaying.itemSubtitle(item)"
+      x-text="$store.nowPlaying.itemSubtitle(item)"
+    ></p>
+
+    <div class="flex items-center gap-1 flex-shrink-0">
+      <span
+        x-show="$store.nowPlaying.itemSpeedLabel(item)"
+        title="Playback speed"
+        class="now-playing-pill tabular-nums"
+        x-text="$store.nowPlaying.itemSpeedLabel(item)"
+      ></span>
+
+      <span
+        x-show="item.rewatching"
+        title="Rewatching"
+        aria-label="Rewatching"
+        class="now-playing-state-badge"
+      >
+        <svg class="w-2.5 h-2.5">
+          <use href="#icon-repeat" />
+        </svg>
+      </span>
+
+      <span
+        x-show="item.disable_tracking"
+        title="Tracking disabled"
+        aria-label="Tracking disabled"
+        class="now-playing-state-badge"
+      >
+        <svg class="w-2.5 h-2.5">
+          <use href="#icon-bookmark-off" />
+        </svg>
+      </span>
+
+      <span
+        x-show="!item.url"
+        title="No media URL — metadata and tracking unavailable"
+        aria-label="No media URL"
+        class="now-playing-state-badge"
+      >
+        <svg class="w-2.5 h-2.5">
+          <use href="#icon-link-off" />
+        </svg>
+      </span>
+    </div>
+  </div>
+
+  <div class="mt-1.5 flex flex-col gap-1">
+    <div
+      class="now-playing-track relative w-full h-1 rounded-full overflow-visible pointer-events-none"
+    >
+      <div
+        class="now-playing-fill h-full rounded-full"
+        :style="`width: ${$store.nowPlaying.itemProgressPercent(item)}%`"
+      ></div>
+      <div
+        class="now-playing-thumb absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full"
+        :style="`left: ${$store.nowPlaying.itemProgressPercent(item)}%`"
+      ></div>
+    </div>
+
+    <div
+      class="flex items-center justify-between text-[11px] tabular-nums now-playing-subtext leading-none"
+    >
+      <span
+        x-text="$utils.formatDuration($store.nowPlaying.itemPosition(item))"
+      ></span>
+      <span
+        x-text="item.duration > 0 ? $utils.formatDuration(item.duration) : '--:--'"
+      ></span>
+    </div>
+  </div>
+</div>

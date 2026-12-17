@@ -18,12 +18,43 @@ export function registerNowPlayingStore(Alpine) {
     _hideTimer: null,
     _rafId: null,
 
-    tintRgb: null,
-    _lastSampledUrl: "",
-
     _eventSource: null,
     _reconnectTimer: null,
     _reconnectAttempt: 1,
+
+    tintCache: {},
+    _pendingTints: new Set(),
+
+    get subtitleText() {
+      return this.itemSubtitle(this.active);
+    },
+
+    get cardStyle() {
+      return this.itemCardStyle(this.active);
+    },
+
+    itemCardStyle(item) {
+      const rgb = item?.image_url ? this.tintCache[item.image_url] : null;
+      return rgb ? `--np-seed: rgb(${rgb});` : "";
+    },
+
+    itemSubtitle(item) {
+      if (!item) return "";
+      const base = item.episode === "Movie" ? "Movie" : `Episode ${item.episode}`;
+      return item.episode_title ? `${base} • ${item.episode_title}` : base;
+    },
+
+    itemSpeedLabel(item) {
+      const speed = Number(item?.speed);
+      if (!Number.isFinite(speed) || speed <= 0 || Math.abs(speed - 1) < 0.01) return "";
+      return `${Number(speed.toFixed(2))}x`;
+    },
+
+    itemSourceTitle(item) {
+      if (!item) return "";
+      const kind = item.is_local ? "Local media poller" : "External WebSocket client";
+      return `${kind} • ${item.origin}`;
+    },
 
     get isPlaying() {
       return Boolean(this.active && !this.ending && this.active.watching_state === 2);
@@ -31,12 +62,6 @@ export function registerNowPlayingStore(Alpine) {
 
     get isPaused() {
       return Boolean(this.active && !this.ending && this.active.watching_state === 1);
-    },
-
-    get subtitleText() {
-      if (!this.active) return "";
-      const base = this.active.episode === "Movie" ? "Movie" : `Episode ${this.active.episode}`;
-      return this.active.episode_title ? `${base} • ${this.active.episode_title}` : base;
     },
 
     get progressPercent() {
@@ -51,12 +76,12 @@ export function registerNowPlayingStore(Alpine) {
       return this.active?.duration > 0 ? formatDuration(this.active.duration) : "--:--";
     },
 
-    get cardStyle() {
-      return this.tintRgb ? `--np-seed: rgb(${this.tintRgb});` : "";
-    },
-
     get hasAnyPlaying() {
       return this.origins.some((o) => o.watching_state === 2);
+    },
+
+    get otherOrigins() {
+      return this.origins.filter((o) => !o.active);
     },
 
     connect() {
@@ -145,6 +170,11 @@ export function registerNowPlayingStore(Alpine) {
           return { ...o, _syncedAt: nextSyncedAt };
         })
         : [];
+
+      for (const o of this.origins) {
+        if (o.image_url) this.sampleArtworkColour(o.image_url);
+      }
+
       const nextActive = payload?.active || null;
 
       if (nextActive) {
@@ -159,9 +189,6 @@ export function registerNowPlayingStore(Alpine) {
           this._stopTicker();
         }
 
-        if ((nextActive.image_url || "") !== this._lastSampledUrl) {
-          this.sampleArtworkColour(nextActive.image_url || "");
-        }
         return;
       }
 
@@ -226,18 +253,19 @@ export function registerNowPlayingStore(Alpine) {
     },
 
     sampleArtworkColour(url) {
-      this._lastSampledUrl = url;
-      if (!url) {
-        this.tintRgb = null;
-        return;
-      }
+      if (!url || url in this.tintCache || this._pendingTints.has(url)) return;
+      this._pendingTints.add(url);
 
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.decoding = "async";
 
+      const setTint = (value) => {
+        this._pendingTints.delete(url);
+        this.tintCache = { ...this.tintCache, [url]: value };
+      };
+
       img.onload = () => {
-        if (this._lastSampledUrl !== url) return;
         try {
           const size = 16;
           const canvas = document.createElement("canvas");
@@ -245,7 +273,7 @@ export function registerNowPlayingStore(Alpine) {
           canvas.height = size;
           const ctx = canvas.getContext("2d", { willReadFrequently: true });
           if (!ctx) {
-            this.tintRgb = null;
+            setTint(null);
             return;
           }
 
@@ -258,9 +286,7 @@ export function registerNowPlayingStore(Alpine) {
           let weightSum = 0;
 
           for (let i = 0; i < data.length; i += 4) {
-            const alpha = data[i + 3];
-            if (alpha < 128) continue;
-
+            if (data[i + 3] < 128) continue;
             const r = data[i];
             const g = data[i + 1];
             const b = data[i + 2];
@@ -268,8 +294,6 @@ export function registerNowPlayingStore(Alpine) {
             const min = Math.min(r, g, b);
             const lum = (max + min) / 510;
             const sat = max === 0 ? 0 : (max - min) / max;
-
-            // Prefer mid-tone saturated pixels over pure black/white borders
             const midToneBias = 1 - Math.abs(lum - 0.52);
             const weight = 0.15 + sat * 1.8 * Math.max(0.2, midToneBias);
 
@@ -279,27 +303,18 @@ export function registerNowPlayingStore(Alpine) {
             weightSum += weight;
           }
 
-          if (weightSum <= 0) {
-            this.tintRgb = null;
-            return;
-          }
-
-          const r = Math.round(rSum / weightSum);
-          const g = Math.round(gSum / weightSum);
-          const b = Math.round(bSum / weightSum);
-          this.tintRgb = `${r}, ${g}, ${b}`;
+          setTint(
+            weightSum > 0
+              ? `${Math.round(rSum / weightSum)}, ${Math.round(gSum / weightSum)}, ${Math.round(bSum / weightSum)}`
+              : null,
+          );
         } catch {
-          // CORS tainted canvas: fall back to CSS color-mix(in oklch, ...) theme tint
-          this.tintRgb = null;
+          // CORS tainted canvas: fall back to CSS theme tint
+          setTint(null);
         }
       };
 
-      img.onerror = () => {
-        if (this._lastSampledUrl === url) {
-          this.tintRgb = null;
-        }
-      };
-
+      img.onerror = () => setTint(null);
       img.src = url;
     },
 

@@ -110,4 +110,24 @@
     <path d="m13.5 7.5 4 8.5" />
     <path d="M8 19h8" />
   </symbol>
+
+  <symbol id="icon-bookmark-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 3h8a2 2 0 0 1 2 2v10" />
+    <path d="M19 19.5V21l-7-4-7 4V6.5" />
+    <path d="M2 2l20 20" />
+  </symbol>
+
+  <symbol id="icon-repeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m17 2 4 4-4 4" />
+    <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+    <path d="m7 22-4-4 4-4" />
+    <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+  </symbol>
+
+  <symbol id="icon-link-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 17H7A5 5 0 0 1 7 7" />
+    <path d="M15 7h2a5 5 0 0 1 4 8" />
+    <path d="M8 12h4" />
+    <path d="M2 2l20 20" />
+  </symbol>
 </svg>
