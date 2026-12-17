@@ -7,7 +7,7 @@ export function registerTrackerStore(Alpine) {
     activeMediaId: null,
     trackerEs: null,
     error: "",
-    historyOpen: true,
+    historyOpen: Alpine.store("ui").isDesktop,
     undoingId: null,
     refreshing: false,
     refreshCooldownUntil: 0,
