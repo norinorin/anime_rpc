@@ -47,6 +47,7 @@ def _get_mpv_vars(
     paused: bool,
     position: float,
     duration: float,
+    speed: float,
 ) -> Vars | None:
     # depending on how you spawn mpv, the filename may be relative or absolute
     # it's absolute if you activate a video file in thunar for example
@@ -66,6 +67,7 @@ def _get_mpv_vars(
         state=WatchingState.PLAYING if not paused else WatchingState.PAUSED,
         position=int(position * 1000),
         duration=int(duration * 1000),
+        speed=speed,
     )
 
 
@@ -99,6 +101,7 @@ class MPVWebUIPoller(BasePoller):
                     paused=data["pause"],
                     position=data["position"],
                     duration=data["duration"],
+                    speed=data["speed"],
                 )
         except aiohttp.ClientConnectionError:
             return None
@@ -198,6 +201,7 @@ class MPVIPCPoller(BasePoller):
         paused = await MPVIPCPoller.get_property("pause", lambda x: x == "yes")
         position = await MPVIPCPoller.get_property("time-pos", float)
         duration = await MPVIPCPoller.get_property("duration", float)
+        speed = await MPVIPCPoller.get_property("speed", float)
 
         if (
             playlist is None
@@ -214,4 +218,5 @@ class MPVIPCPoller(BasePoller):
             paused=paused,
             position=position,
             duration=duration,
+            speed=speed if speed is not None else 1.0,
         )

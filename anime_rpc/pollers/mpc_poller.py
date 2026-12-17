@@ -10,8 +10,9 @@ from anime_rpc.pollers.base_poller import BasePoller, Vars
 from anime_rpc.states import WatchingState
 
 P_TAG_PATTERN = re.compile(
-    r'<p id="(file|filedir|state|position|duration)"'
+    r'<p id="(file|filedir|state|position|duration|playbackrate)"'
     r">(.+)<\/p>",
+    re.IGNORECASE,
 )
 EDITION_PATTERN = re.compile(r"<title>(MPC\-.*?) WebServer</title>")
 
@@ -33,10 +34,13 @@ class MPCPoller(BasePoller):
 
     @staticmethod
     def _get_vars_html(html: str) -> Vars:
-        ret: Vars = Vars(**dict(P_TAG_PATTERN.findall(html)))
+        ret: Vars = Vars(**{k.lower(): v for k, v in P_TAG_PATTERN.findall(html)})
         ret["state"] = WatchingState(int(ret["state"]))
         ret["position"] = int(ret["position"])
         ret["duration"] = int(ret["duration"])
+        ret["speed"] = (
+            float(str(speed)) if (speed := ret.pop("playbackrate", None)) is not None else 1.0
+        )
         return ret
 
     async def _fetch_edition(self, client: aiohttp.ClientSession) -> None:
@@ -44,9 +48,7 @@ class MPCPoller(BasePoller):
             return
 
         try:
-            async with client.get(
-                f"http://127.0.0.1:{self.port}/index.html"
-            ) as response:
+            async with client.get(f"http://127.0.0.1:{self.port}/index.html") as response:
                 if response.status != HTTPStatus.OK:
                     return
 

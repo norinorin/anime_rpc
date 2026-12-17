@@ -24,6 +24,7 @@ class State(TypedDict, total=False):
     episode_title: str
     position: int  # in ms
     duration: int  # in ms
+    speed: float
     image_url: str
     url: str
     rewatching: bool
@@ -80,6 +81,10 @@ def get_states_logger(*, verbose: bool = False) -> Generator[None, State, None]:
     ret = _states_logger(verbose=verbose)
     next(ret)
     return ret
+
+
+def normalise_speed(value: float | None) -> float:
+    return value if (value is not None and value > 0) else 1.0
 
 
 def validate_state(state: State) -> bool:

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, TypedDict, cast
 
 from pymediainfo import MediaInfo
 
-from anime_rpc.states import State, WatchingState
+from anime_rpc.states import State, WatchingState, normalise_speed
 
 if TYPE_CHECKING:
     import aiohttp
@@ -27,6 +27,7 @@ class Vars(TypedDict):
     state: WatchingState
     position: int
     duration: int
+    speed: float
 
 
 class BasePoller(ABC):
@@ -140,9 +141,11 @@ class BasePoller(ABC):
         # url, state, and application_id have default values
         # which are set during config parsing, this won't raise KeyError
         state["url"] = config["url"]
+        state["speed"] = normalise_speed(round(vars_["speed"], 2))
         state["watching_state"] = vars_["state"]
         state["disable_tracking"] = config["disable_tracking"]
         state["application_id"] = config["application_id"]
+
         return state
 
     @staticmethod
