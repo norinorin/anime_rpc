@@ -88,19 +88,11 @@ There are two ways to set the metadata:
 
 <details>
 
-<summary>1. Automatically via WebUI (recommended)</summary>
+<summary>1. Automatically (recommended)</summary>
 
-To use the WebUI, run `anime_rpc` with the `--enable-webserver` flag, and head to `http://127.0.0.1:56727`.
+Set the `url` key to the anime's page on a supported [metadata provider](#2-metadata-providers) to fetch the title, image URL, and episode titles (when run with `--fetch-episode-titles`) for the presence.
 
-</details>
-
-<details>
-
-<summary>2. Automatically via scraper</summary>
-
-To use the scraper, you only need to set the `url` key to the respective MAL/AniList page. This will automatically get the title, image URL, and episode titles (if run using `--fetch-episode-titles`) for the presence.
-
-Example:
+If you have the webserver enabled (i.e., running `anime_rpc` with the `--enable-webserver` flag), you can access the config editor UI (defaults to [127.0.0.1:56727](http://127.0.0.1:56727)) with the built-in search feature. Otherwise, you can set `url` directly using a text editor:
 
 ```env
 # /home/<user>/Videos/One Piece/.rpc
@@ -111,24 +103,24 @@ url=https://myanimelist.net/anime/21/One_Piece
 
 <details>
 
-<summary>3. Manually</summary>
+<summary>2. Manually</summary>
 
 Refer to [the example config](example.rpc) to get started.
 
 </details>
 
-##### See the table below for more information:
+**See the table below for more information**:
 
-| Key               | Default Value                                                                                                            | Editable on WebUI | Description                                                                                                                                                          |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------ | :---------------: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| title\*           | Scraped from the respective provider if `url` is a supported metadata provider URL                                       |        Yes        | Title of the anime, used in the Rich Presence.                                                                                                                       |
-| match\*           | Auto-generated if folder has more than one video file or `url` belongs to a movie entry on a supported metadata provider |        No         | Regex pattern used to extract episode metadata from filenames. Must include a named group `ep` that matches numbers, or use `movie` for movies.                      |
-| image_url?        | AniList logo, or scraped from the respective provider if `url` is a supported metadata provider URL                      |        Yes        | Image shown in Rich Presence.                                                                                                                                        |
-| url?              | `""`                                                                                                                     |        Yes        | Set to a supported metadata provider URL to enable scraping for metadata and episode titles (see [Metadata Providers](#2-metadata-providers)).                       |
-| rewatching?       | `0`                                                                                                                      |        Yes        | Set to `1` if you're rewatching the anime. This value is managed automatically if you have tracker enabled.                                                          |
-| application_id?   | `1088900742523392133` (anime)                                                                                            |        No         | Discord application ID. To display "Watching a stream" instead for non-anime use, use `stream`. Otherwise, you can create your own app and use its `application_id`. |
-| disable_tracking? | `0`                                                                                                                      |        Yes        | Tracking is enabled by default when logged in via --tracker-login; set to `1` to disable tracking for a specific folder.                                             |
-| episode_offset?   | `0`                                                                                                                      |        Yes        | Shift episode number, e.g., a value of `-12` will shift EP 13 -> 1 in Season 2.                                                                                      |
+| Key               | Default Value                                                                                                            | Editable on WebUI | Description                                                                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------ | :---------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| title\*           | Scraped from the respective provider if `url` is a supported metadata provider URL                                       |        Yes        | Title of the anime, used in the Rich Presence.                                                                                                                           |
+| match\*           | Auto-generated if folder has more than one video file or `url` belongs to a movie entry on a supported metadata provider |        No         | Regex pattern used to extract episode metadata from filenames. Must include a named group `ep` that matches numbers, or use `movie` for movies.                          |
+| image_url?        | AniList logo, or scraped from the respective provider if `url` is a supported metadata provider URL                      |        Yes        | Image shown in Rich Presence.                                                                                                                                            |
+| url?              | `""`                                                                                                                     |        Yes        | Set to a supported metadata provider URL to enable scraping for metadata and episode titles (see [Metadata Providers](#2-metadata-providers)).                           |
+| rewatching?       | `0`                                                                                                                      |        Yes        | Set to `1` if you're rewatching the anime. This value is managed automatically if you have the tracker enabled.                                                          |
+| application_id?   | `1088900742523392133` (anime)                                                                                            |        No         | Discord application ID. To display "Watching a stream" instead for non-anime content, use `stream`. Otherwise, you can create your own app and use its `application_id`. |
+| disable_tracking? | `0`                                                                                                                      |        Yes        | Tracking is enabled by default when logged in via `--tracker-login`; set to `1` to disable tracking for a specific folder.                                               |
+| episode_offset?   | `0`                                                                                                                      |        Yes        | Shift episode number, e.g., a value of `-12` will shift EP 13 -> 1 in Season 2.                                                                                          |
 
 \* If one of these is missing, the folder is ignored.
 
