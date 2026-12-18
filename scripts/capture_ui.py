@@ -6,7 +6,6 @@ import mimetypes
 import sys
 import threading
 import time
-import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -19,42 +18,8 @@ from anime_rpc.web.assets import STATIC_MIME_TYPES, render_html
 
 NOW_MS = int(time.time() * 1000)
 
-FALLBACK_COVER = (
-    "data:image/png;base64,"
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-)
-
-
-def fetch_anilist_covers(media_ids: list[int]) -> dict[int, str]:
-    query = """
-    query ($ids: [Int]) {
-      Page(perPage: 10) {
-        media(id_in: $ids, type: ANIME) {
-          id
-          coverImage { large }
-        }
-      }
-    }
-    """
-    try:
-        req = urllib.request.Request(
-            "https://graphql.anilist.co",
-            data=json.dumps({"query": query, "variables": {"ids": media_ids}}).encode(),
-            headers={"Content-Type": "application/json", "User-Agent": "anime-rpc-screenshot"},
-        )
-        with urllib.request.urlopen(req, timeout=5) as resp:  # noqa: S310
-            data = json.loads(resp.read().decode())
-            return {m["id"]: m["coverImage"]["large"] for m in data["data"]["Page"]["media"]}
-    except Exception:
-        return {}
-
 
 def build_mocks():
-    covers = fetch_anilist_covers([182255, 154587, 170068])
-    frieren_s2 = covers.get(182255, FALLBACK_COVER)
-    frieren_s1 = covers.get(154587, FALLBACK_COVER)
-    frieren_ona = covers.get(170068, FALLBACK_COVER)
-
     pollers = {
         "mpv": {
             "display_name": "mpv",
@@ -70,10 +35,167 @@ def build_mocks():
         },
     }
 
+    tracker = {
+        "enabled": True,
+        "mode": "anilist",
+        "rewatching": False,
+        "activeMediaId": 182255,
+        "history": [
+            {
+                "id": "evt-7",
+                "media_id": 182255,
+                "title": "葬送のフリーレン 第2期",
+                "url": "https://anilist.co/anime/182255",
+                "prev_progress": 3,
+                "new_progress": 4,
+                "new_status": "CURRENT",
+                "timestamp": NOW_MS - 1 * 60 * 1000,
+                "undone": True,
+            },
+            {
+                "id": "evt-6",
+                "media_id": 182255,
+                "title": "葬送のフリーレン 第2期",
+                "url": "https://anilist.co/anime/182255",
+                "prev_progress": 2,
+                "new_progress": 3,
+                "new_status": "CURRENT",
+                "timestamp": NOW_MS - 2 * 60 * 1000,
+                "undone": False,
+            },
+            {
+                "id": "evt-5",
+                "media_id": 182255,
+                "title": "葬送のフリーレン 第2期",
+                "url": "https://anilist.co/anime/182255",
+                "prev_progress": 1,
+                "new_progress": 2,
+                "new_status": "CURRENT",
+                "timestamp": NOW_MS - 26 * 60 * 1000,
+                "undone": False,
+            },
+            {
+                "id": "evt-4",
+                "media_id": 182255,
+                "title": "葬送のフリーレン 第2期",
+                "url": "https://anilist.co/anime/182255",
+                "prev_progress": 0,
+                "new_progress": 1,
+                "new_status": "CURRENT",
+                "timestamp": NOW_MS - 50 * 60 * 1000,
+                "undone": False,
+            },
+            {
+                "id": "evt-3",
+                "media_id": 154587,
+                "title": "葬送のフリーレン",
+                "url": "https://anilist.co/anime/154587",
+                "prev_progress": 27,
+                "new_progress": 28,
+                "new_status": "COMPLETED",
+                "prev_repeat": 0,
+                "new_repeat": 1,
+                "timestamp": NOW_MS - 4 * 3600 * 1000,
+                "undone": False,
+            },
+            {
+                "id": "evt-2",
+                "media_id": 154587,
+                "title": "葬送のフリーレン",
+                "url": "https://anilist.co/anime/154587",
+                "prev_progress": 26,
+                "new_progress": 27,
+                "new_status": "REPEATING",
+                "prev_repeat": 0,
+                "new_repeat": 0,
+                "timestamp": NOW_MS - 5 * 3600 * 1000,
+                "undone": False,
+            },
+            {
+                "id": "evt-1",
+                "media_id": 154587,
+                "title": "葬送のフリーレン",
+                "url": "https://anilist.co/anime/154587",
+                "prev_progress": 25,
+                "new_progress": 26,
+                "new_status": "REPEATING",
+                "prev_repeat": 0,
+                "new_repeat": 0,
+                "timestamp": NOW_MS - 6 * 3600 * 1000,
+                "undone": False,
+            },
+        ],
+    }
+
+    search = [
+        {
+            "id": "154587",
+            "title": "Sousou no Frieren",
+            "url": "https://anilist.co/anime/154587",
+            "image_url": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587-qQTzQnEJJ3oB.jpg",
+            "year": 2023,
+            "media_format": "tv",
+            "status": "finished",
+            "score": 900,
+        },
+        {
+            "id": "209939",
+            "title": "Sousou no Frieren 3rd Season",
+            "url": "https://anilist.co/anime/209939",
+            "image_url": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx209939-g2Njkml1rheG.jpg",
+            "year": 2027,
+            "media_format": "tv",
+            "status": "tba",  # technically didn't exist at this point of time, but we need to fill in space so...
+            "score": None,
+        },
+        {
+            "id": "170068",
+            "title": "Sousou no Frieren: ●● no Mahou",
+            "url": "https://anilist.co/anime/170068",
+            "image_url": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx170068-ijY3tCP8KoWP.jpg",
+            "year": 2023,
+            "media_format": "ona",
+            "status": "finished",
+            "score": 730,
+        },
+        {
+            "id": "182255",
+            "title": "Sousou no Frieren 2nd Season",
+            "url": "https://anilist.co/anime/182255",
+            "image_url": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx182255-butzrqd4I0aC.jpg",
+            "year": 2026,
+            "media_format": "tv",
+            "status": "releasing",
+            "score": 870,
+        },
+        {
+            "id": "189513",
+            "title": "Sousou no Frieren: ●● no Mahou Part 2",
+            "url": "https://anilist.co/anime/189513",
+            "image_url": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx189513-1R9Sryve0K53.png",
+            "year": 2025,
+            "media_format": "ona",
+            "status": "finished",
+            "score": 710,
+        },
+        {
+            "id": "206425",
+            "title": "Sousou no Frieren: ●● no Mahou Part 3",
+            "url": "https://anilist.co/anime/206425",
+            "image_url": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b206425-WOwXsfDbHZwb.jpg",
+            "year": 2026,
+            "media_format": "ona",
+            "status": "releasing",
+            "score": 700,
+        },
+    ]
+
+    s2 = next(item for item in search if item["id"] == "182255")
+
     rpc = {
         "title": "葬送のフリーレン 第2期",
         "url": "https://anilist.co/anime/182255",
-        "image_url": frieren_s2,
+        "image_url": s2["image_url"],
         "rewatching": False,
         "disable_tracking": False,
         "episode_offset": 0,
@@ -88,7 +210,7 @@ def build_mocks():
         "episode": pollers["mpv"]["episode"],
         "episode_title": "Somewhere She'd Like",
         "url": rpc["url"],
-        "image_url": frieren_s2,
+        "image_url": s2["image_url"],
         "watching_state": 2,
         "position": (8 * 60 + 42) * 1000,
         "duration": 24 * 60 * 1000,
@@ -103,92 +225,6 @@ def build_mocks():
         "active": active_np,
         "origins": [active_np],
     }
-
-    tracker = {
-        "enabled": True,
-        "mode": "anilist",
-        "rewatching": False,
-        "activeMediaId": 182255,
-        "history": [
-            {
-                "id": "evt-4",
-                "media_id": 182255,
-                "title": "葬送のフリーレン 第2期",
-                "url": "https://anilist.co/anime/182255",
-                "prev_progress": 2,
-                "new_progress": 3,
-                "new_status": "CURRENT",
-                "timestamp": NOW_MS - 2 * 60 * 1000,
-                "undone": False,
-            },
-            {
-                "id": "evt-3",
-                "media_id": 182255,
-                "title": "葬送のフリーレン 第2期",
-                "url": "https://anilist.co/anime/182255",
-                "prev_progress": 1,
-                "new_progress": 2,
-                "new_status": "CURRENT",
-                "timestamp": NOW_MS - 26 * 60 * 1000,
-                "undone": False,
-            },
-            {
-                "id": "evt-2",
-                "media_id": 182255,
-                "title": "葬送のフリーレン 第2期",
-                "url": "https://anilist.co/anime/182255",
-                "prev_progress": 0,
-                "new_progress": 1,
-                "new_status": "CURRENT",
-                "timestamp": NOW_MS - 50 * 60 * 1000,
-                "undone": False,
-            },
-            {
-                "id": "evt-1",
-                "media_id": 154587,
-                "title": "葬送のフリーレン",
-                "url": "https://anilist.co/anime/154587",
-                "prev_progress": 27,
-                "new_progress": 28,
-                "new_status": "COMPLETED",
-                "timestamp": NOW_MS - 4 * 3600 * 1000,
-                "undone": False,
-            },
-        ],
-    }
-
-    search = [
-        {
-            "id": 182255,
-            "title": "Sousou no Frieren 2nd Season",
-            "url": "https://anilist.co/anime/182255",
-            "image_url": frieren_s2,
-            "score": 910,
-            "media_format": "TV",
-            "year": 2026,
-            "status": "RELEASING",
-        },
-        {
-            "id": 154587,
-            "title": "Sousou no Frieren",
-            "url": "https://anilist.co/anime/154587",
-            "image_url": frieren_s1,
-            "score": 914,
-            "media_format": "TV",
-            "year": 2023,
-            "status": "FINISHED",
-        },
-        {
-            "id": 170068,
-            "title": "Sousou no Frieren: ●● no Mahou",
-            "url": "https://anilist.co/anime/170068",
-            "image_url": frieren_ona,
-            "score": 738,
-            "media_format": "ONA",
-            "year": 2023,
-            "status": "FINISHED",
-        },
-    ]
 
     return pollers, rpc, tracker, search, now_playing
 
@@ -267,32 +303,45 @@ def make_handler(html_bytes: bytes, static_dir: Path, mocks: tuple, stop_event: 
     return MockHandler
 
 
-def fit_viewport_to_preview(page, width: int = 1220, initial_height: int = 1240):
-    page.set_viewport_size({"width": width, "height": initial_height})
+def fit_viewport_to_preview(page, width: int = 1220, initial_height: int = 1420):
+    height = initial_height
+    page.set_viewport_size({"width": width, "height": height})
     page.wait_for_function(
         """() => {
             const img = document.querySelector('.rpc-card img');
             return img && img.complete && img.naturalHeight > 0;
         }"""
     )
-    delta = page.evaluate(
-        """() => {
-            const card = document.querySelector('.rpc-card');
-            const pollerRow = card.firstElementChild;
-            const img = card.querySelector('img');
+    for _ in range(3):
+        metrics = page.evaluate(
+            """() => {
+                const outer = document.querySelector('body > div');
+                const card = document.querySelector('.rpc-card');
+                const pollerRow = card.firstElementChild;
+                const img = card.querySelector('img');
 
-            const cardRect = card.getBoundingClientRect();
-            const pollerRect = pollerRow.getBoundingClientRect();
-            const imgRect = img.getBoundingClientRect();
+                const outerRect = outer.getBoundingClientRect();
+                const cardRect = card.getBoundingClientRect();
+                const pollerRect = pollerRow.getBoundingClientRect();
+                const imgRect = img.getBoundingClientRect();
 
-            const topGap = pollerRect.top - cardRect.top;
-            const bottomGap = cardRect.bottom - imgRect.bottom;
-            return bottomGap - topGap;
-        }"""
-    )
-    exact_height = round(initial_height - (delta / 0.85))
-    page.set_viewport_size({"width": width, "height": exact_height})
-    return exact_height
+                return {
+                    delta: (cardRect.bottom - imgRect.bottom) - (pollerRect.top - cardRect.top),
+                    outerHeight: outerRect.height,
+                };
+            }"""
+        )
+        if abs(metrics["delta"]) < 0.5:
+            break
+        if metrics["outerHeight"] <= 650 and metrics["delta"] > 0:
+            break
+        scale = metrics["outerHeight"] / height
+        next_height = max(round(650 / scale), round(height - metrics["delta"] / scale))
+        if next_height == height:
+            break
+        height = next_height
+        page.set_viewport_size({"width": width, "height": height})
+    return height
 
 
 def main():
@@ -317,7 +366,7 @@ def main():
             browser = p.chromium.launch()
             page = browser.new_page(
                 viewport={"width": 1220, "height": 1240},
-                device_scale_factor=0.9,
+                device_scale_factor=2,
             )
             page.on("pageerror", lambda err: print("PAGEERROR:", err))
             page.on(
@@ -328,30 +377,14 @@ def main():
                 "response",
                 lambda res: print("404:", res.url) if res.status == 404 else None,
             )
-
+            page.add_init_script(
+                """
+                localStorage.setItem("anime_rpc:ui:config_pane_width", "439");
+                localStorage.setItem("anime_rpc:ui:history_height_desktop", "340");
+                """
+            )
             page.set_default_timeout(3000)
             page.goto(f"http://127.0.0.1:{port}/", wait_until="networkidle")
-
-            page.keyboard.press("Alt+p")
-            search_input = page.locator("input[placeholder='Search title...']")
-            search_input.fill("Frieren")
-            search_input.press("Enter")
-            page.wait_for_selector("#result-0")
-            page.keyboard.press("ArrowDown")
-
-            page.wait_for_load_state("networkidle")
-            page.wait_for_selector(".now-playing-collapse.is-open")
-            page.wait_for_function(
-                """() => {
-                    const img = document.querySelector('.now-playing-artwork');
-                    return !img || !img.getAttribute('src') || (img.complete && img.naturalHeight > 0);
-                }"""
-            )
-            page.wait_for_timeout(350)
-
-            fitted_h = fit_viewport_to_preview(page, width=1220, initial_height=1420)
-            print(f"Fitted viewport: 1220x{fitted_h}")
-            page.wait_for_timeout(500)
 
             page.add_style_tag(
                 content="""
@@ -390,6 +423,28 @@ def main():
                 }
                 """
             )
+
+            page.keyboard.press("Alt+p")
+            search_input = page.locator("input[placeholder='Search title...']")
+            search_input.fill("Frieren")
+            search_input.press("Enter")
+            page.wait_for_selector("#result-0")
+            page.keyboard.press("ArrowDown")
+
+            page.wait_for_load_state("networkidle")
+            page.wait_for_selector(".now-playing-collapse.is-open")
+            page.wait_for_function(
+                """() => {
+                    const img = document.querySelector('.now-playing-artwork');
+                    return !img || !img.getAttribute('src') || (img.complete && img.naturalHeight > 0);
+                }"""
+            )
+            page.wait_for_timeout(350)
+
+            fitted_h = fit_viewport_to_preview(page, width=1220, initial_height=1420)
+            print(f"Fitted viewport: 1220x{fitted_h}")
+            page.wait_for_timeout(500)
+
             page.locator("body > div").first.screenshot(path=str(args.out), omit_background=True)
             browser.close()
     finally:
