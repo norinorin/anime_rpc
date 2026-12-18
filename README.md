@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="ui showcase" src="assets/docs/grid.png" width="75%"/>
+  <img alt="ui showcase" src="assets/docs/grid.png"/>
 </p>
 
 ## Features
