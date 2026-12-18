@@ -15,17 +15,10 @@
 
 ## Features
 
-- **Discord Rich Presence without running Discord**\
-  Show what you’re watching without needing the Discord client open via OAuth2.
-
-- **Automatic anime episode tracking & metadata scraping**\
-  Sync episodes, as well as scrape anime details and episode info from MyAnimeList/AniList with caching.
-
-- **Dynamic activity name**\
-  The activity status adapts to what you’re watching, showing the anime title instead of a generic label on the member list (see [#14](https://github.com/norinorin/anime_rpc/pull/14)).
-
-- **Userscripts for power users**\
-  Easily write your own custom scripts to support any streaming service (see [examples](/userscripts/services/)).
+- Optionally show what you're watching with **Discord Rich Presence** via OAuth2, even without the client running.
+- Automatically **sync episodes and scrape metadata** (anime details and episode info) from MyAnimeList and AniList with caching (see [Metadata Providers](#2-metadata-providers)).
+- Adapt the **activity name** to show the anime title instead of a generic label on the member list (see [#14](https://github.com/norinorin/anime_rpc/pull/14)).
+- Support any streaming service using **custom userscripts** (see [examples](/userscripts/services/)).
 
 ## Installation
 
