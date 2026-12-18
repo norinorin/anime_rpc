@@ -1,4 +1,16 @@
 <div
+  role="separator"
+  aria-orientation="horizontal"
+  aria-label="Resize tracking history"
+  title="Drag to resize • Double-click to reset"
+  x-show="$store.tracker.historyOpen && $store.tracker.history.length > 0"
+  class="resize-handle-y"
+  :class="$store.ui.isResizing === 'y' ? 'is-dragging' : ''"
+  @pointerdown="$store.ui.resizeHistory($event)"
+  @dblclick="$store.ui.resetHistoryHeight()"
+></div>
+
+<div
   role="button"
   tabindex="0"
   @click="$store.tracker.historyOpen = !$store.tracker.historyOpen"
@@ -80,7 +92,8 @@
 
   <div
     x-show="$store.tracker.history.length > 0"
-    class="flex flex-col gap-1.5 max-h-40 md:max-h-52 overflow-y-auto no-scrollbar"
+    data-history-list
+    class="history-scroll flex flex-col gap-1.5 overflow-y-auto no-scrollbar"
   >
     <template x-for="entry in $store.tracker.history" :key="entry.id">
       <div

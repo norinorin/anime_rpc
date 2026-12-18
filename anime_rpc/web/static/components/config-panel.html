@@ -1,7 +1,7 @@
 <div
   x-data="configPanel()"
   x-show="$store.ui.view === 'config'"
-  class="flex-1 md:flex! md:w-[380px] md:min-w-[350px] md:max-w-[400px] md:flex-none flex flex-col pt-8 md:pt-6 pb-5 px-0 h-full overflow-hidden min-w-0"
+  class="flex-1 md:flex! config-pane md:flex-none flex flex-col pt-8 md:pt-6 pb-5 px-0 h-full overflow-hidden min-w-0"
 >
   <div class="px-6 mb-2 flex items-center gap-2 text-xs">
     <span
@@ -368,7 +368,8 @@
   <div
     x-show="$store.tracker.enabled"
     x-cloak
-    class="md:hidden mx-4 mt-3 rpc-card px-5 py-3.5 flex flex-col gap-2.5"
+    data-history-card
+    class="relative md:hidden mx-4 mt-3 rpc-card px-5 py-3.5 flex flex-col gap-2.5"
   >
     <!-- @include components/tracking-history.html -->
   </div>

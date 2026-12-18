@@ -181,6 +181,36 @@ export function formatDuration(ms) {
   return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${mins}:${pad(secs)}`;
 }
 
+export function readStorage(key, fallback = null) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw === null ? fallback : raw;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeStorage(key, value) {
+  try {
+    if (value === null || value === undefined) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, String(value));
+    }
+  } catch {
+    // ignore quota or private-mode errors
+  }
+}
+
+export function readStoredNumber(key, min, max, fallback = null) {
+  const raw = readStorage(key);
+  if (raw === null) return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n)
+    ? Math.min(max, Math.max(min, Math.round(n)))
+    : fallback;
+}
+
 export const utils = {
   PROVIDERS,
   formatProvider,
@@ -202,6 +232,9 @@ export const utils = {
   isMac,
   kbdText,
   formatDuration,
+  readStorage,
+  writeStorage,
+  readStoredNumber,
 };
 
 export function registerUtilsMagic(Alpine) {

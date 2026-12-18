@@ -109,4 +109,124 @@
   .group:focus-within .kbd-tooltip {
     opacity: 1;
   }
+
+  @media (min-width: 768px) {
+    .config-pane {
+      width: clamp(
+        var(--config-pane-min-w, 340px),
+        var(--config-pane-w, 380px),
+        min(
+          var(--config-pane-max-w, 520px),
+          calc(100% * var(--config-pane-max-ratio, 0.42)),
+          calc(100% - var(--search-pane-min-w, 360px))
+        )
+      );
+    }
+  }
+
+  .history-scroll {
+    height: var(--history-h-mobile, auto);
+    max-height: var(--history-max-h-mobile, 10rem);
+  }
+
+  @media (min-width: 768px) {
+    .history-scroll {
+      height: var(--history-h-desktop, auto);
+      max-height: var(--history-max-h-desktop, 13rem);
+    }
+  }
+
+  .resize-handle-x {
+    position: relative;
+    width: 1px;
+    flex-shrink: 0;
+    background-color: var(--color-line);
+    cursor: col-resize;
+    touch-action: none;
+    z-index: 30;
+    transition: background-color 150ms ease;
+  }
+
+  .resize-handle-x::before {
+    content: "";
+    position: absolute;
+    inset: 0 -5px;
+  }
+
+  .resize-handle-x::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 3px;
+    height: 32px;
+    border-radius: 9999px;
+    background-color: var(--color-line-muted);
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    transition:
+      opacity 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .resize-handle-x:hover,
+  .resize-handle-x.is-dragging {
+    background-color: color-mix(
+      in srgb,
+      var(--color-brand-blue) 65%,
+      transparent
+    );
+  }
+
+  .resize-handle-x:hover::after,
+  .resize-handle-x.is-dragging::after {
+    opacity: 1;
+    background-color: var(--color-brand-blue);
+  }
+
+  .resize-handle-y {
+    position: absolute;
+    top: -12px;
+    left: 2rem;
+    right: 2rem;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: row-resize;
+    touch-action: none;
+    z-index: 20;
+  }
+
+  .resize-handle-y::after {
+    content: "";
+    width: 36px;
+    height: 3px;
+    border-radius: 9999px;
+    background-color: var(--color-line);
+    transition:
+      background-color 150ms ease,
+      width 150ms ease;
+  }
+
+  @media (min-width: 768px) {
+    .resize-handle-y {
+      top: -14px;
+    }
+
+    .resize-handle-y::after {
+      opacity: 0;
+      transition:
+        opacity 150ms ease,
+        background-color 150ms ease,
+        width 150ms ease;
+    }
+  }
+
+  .resize-handle-y:hover::after,
+  .resize-handle-y.is-dragging::after {
+    opacity: 1;
+    width: 48px;
+    background-color: var(--color-brand-blue);
+  }
 }
